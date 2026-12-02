@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.localdb/
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/certs/
+frontend/certs/
+playwright-report/
+test-results/
+.DS_Store

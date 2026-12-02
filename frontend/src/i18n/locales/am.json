@@ -1,0 +1,9 @@
+{
+  "_comment": "Prepared for future Amharic support. Translations must be reviewed by a qualified Amharic speaker before the language is enabled.",
+  "app": { "name": "DBPTC Smart Inventory", "college": "ደብረ ብርሃን ፖሊቴክኒክ ኮሌጅ" },
+  "nav": {},
+  "auth": {},
+  "status": {},
+  "condition": {},
+  "common": {}
+}

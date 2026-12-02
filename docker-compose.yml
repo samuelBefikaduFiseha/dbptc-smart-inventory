@@ -1,0 +1,28 @@
+# MySQL 8.4 LTS for development or staging.
+#   docker compose up -d
+# Then set backend/.env:
+#   DATABASE_URL="mysql://dbptc:dbptc_dev_pw@127.0.0.1:3306/dbptc_inventory"
+# Change every password below before using this anywhere but a developer machine.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: dbptc-mysql
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+00:00"]
+    environment:
+      MYSQL_ROOT_PASSWORD: change_me_root
+      MYSQL_DATABASE: dbptc_inventory
+      MYSQL_USER: dbptc
+      MYSQL_PASSWORD: dbptc_dev_pw
+    ports:
+      - "3306:3306"
+    volumes:
+      - dbptc_mysql_data:/var/lib/mysql
+      - ./backend/prisma/docker-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pchange_me_root"]
+      interval: 10s
+      retries: 5
+
+volumes:
+  dbptc_mysql_data:

@@ -1,0 +1,161 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource/noto-sans-ethiopic/400.css';
+@import '@fontsource/noto-sans-ethiopic/600.css';
+
+/*
+ * DBPTC Smart Inventory — design tokens.
+ * Raw brand values live ONLY here. Components use the semantic Tailwind classes
+ * generated from @theme (bg-primary, text-muted-foreground, border-border, bg-success-soft...).
+ * Do not use arbitrary hex colours in components.
+ *
+ * Contrast notes (WCAG 2.2):
+ *   navy #193354 on white        12.9:1  ✔ text
+ *   slate #64748B on white        4.8:1  ✔ body text (AA)
+ *   gold #C6A43B on white         2.4:1  ✘ never for text on white — decorative accents only
+ *   gold #C6A43B on navy          5.4:1  ✔ text/icons on navy surfaces
+ */
+:root {
+  --brand-navy: #193354;
+  --brand-navy-hover: #28496e;
+  --brand-gold: #c6a43b;
+
+  --app-background: #f5f7fa;
+  --app-card: #ffffff;
+  --app-border: #e2e8f0;
+  --app-text: #0f172a;
+  --app-text-secondary: #64748b;
+
+  --status-success: #16a34a;
+  --status-warning: #d97706;
+  --status-danger: #dc2626;
+  --status-info: #2563eb;
+
+  --radius: 0.5rem; /* 8px — the one radius used across the UI */
+}
+
+@theme inline {
+  --color-background: var(--app-background);
+  --color-foreground: var(--app-text);
+  --color-card: var(--app-card);
+  --color-card-foreground: var(--app-text);
+  --color-popover: var(--app-card);
+  --color-popover-foreground: var(--app-text);
+  --color-border: var(--app-border);
+  --color-input: var(--app-border);
+  --color-ring: var(--brand-navy);
+
+  --color-primary: var(--brand-navy);
+  --color-primary-hover: var(--brand-navy-hover);
+  --color-primary-foreground: #ffffff;
+  --color-primary-soft: color-mix(in srgb, var(--brand-navy) 8%, white);
+
+  --color-accent-gold: var(--brand-gold);
+  --color-accent-gold-soft: color-mix(in srgb, var(--brand-gold) 14%, white);
+
+  --color-muted: color-mix(in srgb, var(--app-border) 45%, white);
+  --color-muted-foreground: var(--app-text-secondary);
+  --color-secondary: color-mix(in srgb, var(--app-border) 45%, white);
+  --color-secondary-foreground: var(--app-text);
+  --color-accent: color-mix(in srgb, var(--brand-navy) 6%, white);
+  --color-accent-foreground: var(--app-text);
+
+  --color-success: var(--status-success);
+  --color-success-soft: color-mix(in srgb, var(--status-success) 10%, white);
+  --color-success-strong: color-mix(in srgb, var(--status-success) 75%, black);
+  --color-warning: var(--status-warning);
+  --color-warning-soft: color-mix(in srgb, var(--status-warning) 12%, white);
+  --color-warning-strong: color-mix(in srgb, var(--status-warning) 70%, black);
+  --color-danger: var(--status-danger);
+  --color-danger-soft: color-mix(in srgb, var(--status-danger) 9%, white);
+  --color-danger-strong: color-mix(in srgb, var(--status-danger) 80%, black);
+  --color-info: var(--status-info);
+  --color-info-soft: color-mix(in srgb, var(--status-info) 9%, white);
+  --color-info-strong: color-mix(in srgb, var(--status-info) 80%, black);
+  --color-destructive: var(--status-danger);
+
+  /* Chart series — brand-derived, fixed order. */
+  --color-chart-1: var(--brand-navy);
+  --color-chart-2: var(--brand-gold);
+  --color-chart-3: var(--status-info);
+  --color-chart-4: var(--status-success);
+  --color-chart-5: var(--status-warning);
+  --color-chart-6: var(--status-danger);
+  --color-chart-7: var(--app-text-secondary);
+
+  --font-sans: 'Inter Variable', 'Noto Sans Ethiopic', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: 0.25rem;
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+
+  /* Type scale (px): caption 12 · label 13 · body 14 · section 18–20 · page 24–28 */
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.25rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.375rem;
+  --text-section: 1.125rem;
+  --text-section--line-height: 1.625rem;
+  --text-page: 1.5rem;
+  --text-page--line-height: 2rem;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-popover: 0 8px 24px -6px rgb(15 23 42 / 0.16);
+}
+
+@layer base {
+  /* Search fields render their own clear button; hide the browser's duplicate. */
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+  :lang(am) {
+    font-family: 'Noto Sans Ethiopic', 'Inter Variable', sans-serif;
+  }
+  /* Visible keyboard focus everywhere. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body {
+    background: white;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

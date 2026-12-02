@@ -1,0 +1,22 @@
+{
+  "name": "dbptc-smart-inventory",
+  "private": true,
+  "version": "0.1.0",
+  "description": "DBPTC Smart Inventory — QR-code integrated college property and inventory management system (Debre Berhan Polytechnic College).",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
+    "test": "npm run test -w backend && npm run test -w frontend",
+    "db:migrate": "npm run db:migrate -w backend",
+    "db:seed": "npm run db:seed -w backend"
+  }
+}

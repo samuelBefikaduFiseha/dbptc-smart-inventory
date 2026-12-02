@@ -1,0 +1,47 @@
+import * as React from 'react';
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import { cn } from '@/lib/utils';
+
+export const DropdownMenu = Menu.Root;
+export const DropdownMenuTrigger = Menu.Trigger;
+export const DropdownMenuGroup = Menu.Group;
+
+export const DropdownMenuContent = React.forwardRef<
+  React.ComponentRef<typeof Menu.Content>,
+  React.ComponentPropsWithoutRef<typeof Menu.Content>
+>(({ className, sideOffset = 6, align = 'end', ...props }, ref) => (
+  <Menu.Portal>
+    <Menu.Content
+      ref={ref}
+      sideOffset={sideOffset}
+      align={align}
+      className={cn('z-50 min-w-48 overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-popover', className)}
+      {...props}
+    />
+  </Menu.Portal>
+));
+DropdownMenuContent.displayName = 'DropdownMenuContent';
+
+export const DropdownMenuItem = React.forwardRef<
+  React.ComponentRef<typeof Menu.Item>,
+  React.ComponentPropsWithoutRef<typeof Menu.Item> & { destructive?: boolean }
+>(({ className, destructive, ...props }, ref) => (
+  <Menu.Item
+    ref={ref}
+    className={cn(
+      'flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-body outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent [&_svg]:size-4 [&_svg]:text-muted-foreground',
+      destructive && 'text-danger data-[highlighted]:bg-danger-soft [&_svg]:text-danger',
+      className,
+    )}
+    {...props}
+  />
+));
+DropdownMenuItem.displayName = 'DropdownMenuItem';
+
+export function DropdownMenuLabel({ className, ...props }: React.ComponentPropsWithoutRef<typeof Menu.Label>) {
+  return <Menu.Label className={cn('px-2.5 py-1.5 text-caption font-medium text-muted-foreground', className)} {...props} />;
+}
+
+export function DropdownMenuSeparator({ className, ...props }: React.ComponentPropsWithoutRef<typeof Menu.Separator>) {
+  return <Menu.Separator className={cn('-mx-1 my-1 h-px bg-border', className)} {...props} />;
+}

@@ -1,0 +1,31 @@
+{
+  "app": { "name": "DBPTC Smart Inventory", "college": "Debre Berhan Polytechnic College" },
+  "nav": {
+    "overview": "Overview",
+    "dashboard": "Dashboard",
+    "propertyManagement": "Property management",
+    "inventoryManagement": "Inventory management",
+    "operations": "Operations",
+    "organization": "Organization",
+    "auditingReporting": "Auditing and reporting",
+    "administration": "Administration",
+    "profile": "Profile",
+    "settings": "System settings"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "username": "Username",
+    "password": "Password",
+    "changePassword": "Change password"
+  },
+  "status": {
+    "AVAILABLE": "Available",
+    "ISSUED": "Issued",
+    "UNDER_MAINTENANCE": "Under maintenance",
+    "MISSING": "Missing",
+    "DISPOSED": "Disposed"
+  },
+  "condition": { "NEW": "New", "GOOD": "Good", "FAIR": "Fair", "DAMAGED": "Damaged", "UNSERVICEABLE": "Unserviceable" },
+  "common": { "save": "Save", "cancel": "Cancel", "search": "Search", "loading": "Loading…", "retry": "Try again" }
+}

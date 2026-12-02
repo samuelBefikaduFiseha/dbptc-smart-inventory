@@ -1,0 +1,838 @@
+// DBPTC Smart Inventory — Prisma schema (MySQL 8 / MariaDB 10.4+)
+// Conventions:
+//   * Integer auto-increment primary keys, snake_case table names via @@map.
+//   * All timestamps are stored in UTC (DATETIME(3)); the UI converts to Africa/Addis_Ababa.
+//   * Money uses DECIMAL(14,2) in Ethiopian Birr (ETB).
+//   * Records with history are archived / deactivated, never hard-deleted.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────── Enums ───────────────────────────────
+
+enum CategoryKind {
+  ASSET
+  STOCK
+}
+
+enum AssetCondition {
+  NEW
+  GOOD
+  FAIR
+  DAMAGED
+  UNSERVICEABLE
+}
+
+enum AssetStatus {
+  AVAILABLE
+  ISSUED
+  UNDER_MAINTENANCE
+  MISSING
+  DISPOSED
+}
+
+enum StockTransactionType {
+  STOCK_IN
+  STOCK_OUT
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+}
+
+enum RequestStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  PARTIALLY_FULFILLED
+  FULFILLED
+  CANCELLED
+}
+
+enum RequestItemType {
+  ASSET
+  STOCK
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  RETURNED
+}
+
+enum TransferStatus {
+  PENDING
+  COMPLETED
+  REJECTED
+}
+
+enum MaintenanceStatus {
+  REPORTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum DisposalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DisposalMethod {
+  AUCTION
+  DONATION
+  SCRAP
+  RECYCLE
+  OTHER
+}
+
+enum AuditScope {
+  DEPARTMENT
+  LOCATION
+  CATEGORY
+}
+
+enum AuditStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum AuditResult {
+  PENDING
+  VERIFIED
+  MISSING
+  DAMAGED
+  INCORRECT_LOCATION
+  INCORRECT_CUSTODIAN
+  UNEXPECTED
+}
+
+enum DiscrepancyResolution {
+  NONE
+  UNRESOLVED
+  ACCEPTED
+  DISMISSED
+}
+
+enum NotificationType {
+  REQUEST_PENDING
+  REQUEST_APPROVED
+  REQUEST_REJECTED
+  REQUEST_FULFILLED
+  LOW_STOCK
+  OVERDUE_RETURN
+  RETURN_REQUESTED
+  MAINTENANCE_UPDATE
+  AUDIT_DISCREPANCY
+  SYSTEM
+}
+
+// ──────────────────────── Identity & access ─────────────────────────
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique @db.VarChar(40)
+  name        String           @unique @db.VarChar(80)
+  description String?          @db.VarChar(255)
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  permissions RolePermission[]
+  users       User[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique @db.VarChar(80)
+  name        String           @db.VarChar(120)
+  module      String           @db.VarChar(60)
+  description String?          @db.VarChar(255)
+  roles       RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  grantedAt    DateTime   @default(now())
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id                 Int       @id @default(autoincrement())
+  username           String    @unique @db.VarChar(60)
+  email              String?   @unique @db.VarChar(160)
+  fullName           String    @db.VarChar(120)
+  phone              String?   @db.VarChar(30)
+  passwordHash       String    @db.VarChar(255)
+  roleId             Int
+  departmentId       Int?
+  staffId            Int?      @unique
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(false)
+  failedLoginCount   Int       @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  passwordChangedAt  DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  role       Role        @relation(fields: [roleId], references: [id])
+  department Department? @relation(fields: [departmentId], references: [id])
+  staff      Staff?      @relation(fields: [staffId], references: [id])
+
+  sessions            Session[]
+  notifications       Notification[]
+  activityLogs        ActivityLog[]
+  registeredAssets    Asset[]                @relation("AssetRegisteredBy")
+  stockTransactions   StockTransaction[]
+  requestsCreated     PropertyRequest[]      @relation("RequestCreatedBy")
+  requestsReviewed    PropertyRequest[]      @relation("RequestReviewedBy")
+  requestsCancelled   PropertyRequest[]      @relation("RequestCancelledBy")
+  requestHistory      RequestStatusHistory[]
+  fulfillments        RequestFulfillment[]
+  assignmentsIssued   AssetAssignment[]      @relation("AssignmentIssuedBy")
+  returnRequests      AssetAssignment[]      @relation("AssignmentReturnRequestedBy")
+  returnsReceived     AssetReturn[]
+  transfersRequested  AssetTransfer[]        @relation("TransferRequestedBy")
+  transfersApproved   AssetTransfer[]        @relation("TransferApprovedBy")
+  maintenanceReported MaintenanceRecord[]
+  disposalsRequested  DisposalRecord[]       @relation("DisposalRequestedBy")
+  disposalsApproved   DisposalRecord[]       @relation("DisposalApprovedBy")
+  auditsCreated       Audit[]                @relation("AuditCreatedBy")
+  auditsClosed        Audit[]                @relation("AuditClosedBy")
+  auditItemsVerified  AuditItem[]            @relation("AuditItemVerifiedBy")
+  auditItemsResolved  AuditItem[]            @relation("AuditItemResolvedBy")
+  settingsUpdated     Setting[]
+
+  @@index([roleId])
+  @@index([departmentId])
+  @@map("users")
+}
+
+/// Server-side session store used by express-session (HTTP-only cookie holds only the session id).
+model Session {
+  id        String   @id @db.VarChar(128)
+  userId    Int?
+  data      String   @db.Text
+  expiresAt DateTime
+  ipAddress String?  @db.VarChar(64)
+  userAgent String?  @db.VarChar(255)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ─────────────────────────── Organization ───────────────────────────
+
+model Department {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(12)
+  name        String   @unique @db.VarChar(120)
+  description String?  @db.VarChar(255)
+  phone       String?  @db.VarChar(30)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users              User[]
+  staff              Staff[]
+  locations          Location[]
+  assets             Asset[]
+  requests           PropertyRequest[]
+  assignments        AssetAssignment[]
+  stockTransactions  StockTransaction[]
+  transfersFrom      AssetTransfer[]    @relation("TransferFromDepartment")
+  transfersTo        AssetTransfer[]    @relation("TransferToDepartment")
+  audits             Audit[]
+  auditItemsExpected AuditItem[]        @relation("AuditItemExpectedDepartment")
+
+  @@map("departments")
+}
+
+model Staff {
+  id           Int      @id @default(autoincrement())
+  staffNumber  String   @unique @db.VarChar(30)
+  fullName     String   @db.VarChar(120)
+  position     String?  @db.VarChar(100)
+  departmentId Int
+  phone        String?  @db.VarChar(30)
+  email        String?  @db.VarChar(160)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  department         Department        @relation(fields: [departmentId], references: [id])
+  user               User?
+  custodianOf        Asset[]
+  assignments        AssetAssignment[]
+  transfersFrom      AssetTransfer[]   @relation("TransferFromCustodian")
+  transfersTo        AssetTransfer[]   @relation("TransferToCustodian")
+  auditItemsExpected AuditItem[]       @relation("AuditItemExpectedCustodian")
+
+  @@index([departmentId])
+  @@index([fullName])
+  @@map("staff")
+}
+
+model Category {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique @db.VarChar(12)
+  name        String       @unique @db.VarChar(100)
+  kind        CategoryKind @default(ASSET)
+  description String?      @db.VarChar(255)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  assets       Asset[]
+  stockItems   StockItem[]
+  requestItems RequestItem[]
+  audits       Audit[]
+
+  @@index([kind])
+  @@map("categories")
+}
+
+model Location {
+  id           Int      @id @default(autoincrement())
+  code         String   @unique @db.VarChar(20)
+  name         String   @unique @db.VarChar(120)
+  building     String?  @db.VarChar(80)
+  floor        String?  @db.VarChar(20)
+  room         String?  @db.VarChar(40)
+  departmentId Int?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  department         Department?     @relation(fields: [departmentId], references: [id])
+  assets             Asset[]
+  stockItems         StockItem[]
+  transfersFrom      AssetTransfer[] @relation("TransferFromLocation")
+  transfersTo        AssetTransfer[] @relation("TransferToLocation")
+  audits             Audit[]
+  auditItemsExpected AuditItem[]     @relation("AuditItemExpectedLocation")
+  auditItemsObserved AuditItem[]     @relation("AuditItemObservedLocation")
+
+  @@index([departmentId])
+  @@map("locations")
+}
+
+model Supplier {
+  id            Int      @id @default(autoincrement())
+  code          String   @unique @db.VarChar(20)
+  name          String   @unique @db.VarChar(160)
+  contactPerson String?  @db.VarChar(120)
+  phone         String?  @db.VarChar(30)
+  email         String?  @db.VarChar(160)
+  address       String?  @db.VarChar(255)
+  tinNumber     String?  @db.VarChar(20)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  assets     Asset[]
+  stockItems StockItem[]
+
+  @@map("suppliers")
+}
+
+// ───────────────────────────── Assets ──────────────────────────────
+
+/// Atomic counters for institutional codes (asset codes, request numbers, audit numbers...).
+/// Incremented with INSERT ... ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1).
+model CodeSequence {
+  key       String   @id @db.VarChar(60)
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("code_sequences")
+}
+
+model Asset {
+  id               Int            @id @default(autoincrement())
+  assetCode        String         @unique @db.VarChar(40)
+  qrToken          String         @unique @db.VarChar(64)
+  name             String         @db.VarChar(160)
+  categoryId       Int
+  description      String?        @db.Text
+  brand            String?        @db.VarChar(80)
+  model            String?        @db.VarChar(80)
+  serialNumber     String?        @unique @db.VarChar(100)
+  acquisitionDate  DateTime?      @db.Date
+  acquisitionPrice Decimal        @default(0) @db.Decimal(14, 2)
+  supplierId       Int?
+  departmentId     Int
+  locationId       Int?
+  custodianId      Int?
+  condition        AssetCondition @default(NEW)
+  status           AssetStatus    @default(AVAILABLE)
+  photoPath        String?        @db.VarChar(255)
+  warrantyExpiry   DateTime?      @db.Date
+  notes            String?        @db.Text
+  isArchived       Boolean        @default(false)
+  archivedAt       DateTime?
+  registeredById   Int
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  category     Category             @relation(fields: [categoryId], references: [id])
+  supplier     Supplier?            @relation(fields: [supplierId], references: [id])
+  department   Department           @relation(fields: [departmentId], references: [id])
+  location     Location?            @relation(fields: [locationId], references: [id])
+  custodian    Staff?               @relation(fields: [custodianId], references: [id])
+  registeredBy User                 @relation("AssetRegisteredBy", fields: [registeredById], references: [id])
+  assignments  AssetAssignment[]
+  transfers    AssetTransfer[]
+  maintenance  MaintenanceRecord[]
+  disposals    DisposalRecord[]
+  auditItems   AuditItem[]
+  fulfillments RequestFulfillment[]
+
+  @@index([status])
+  @@index([condition])
+  @@index([categoryId])
+  @@index([departmentId])
+  @@index([locationId])
+  @@index([custodianId])
+  @@index([acquisitionDate])
+  @@index([name])
+  @@map("assets")
+}
+
+// ───────────────────────────── Inventory ────────────────────────────
+
+model StockItem {
+  id              Int      @id @default(autoincrement())
+  itemCode        String   @unique @db.VarChar(40)
+  qrToken         String   @unique @db.VarChar(64)
+  name            String   @db.VarChar(160)
+  categoryId      Int
+  unit            String   @db.VarChar(30)
+  quantity        Int      @default(0)
+  minimumQuantity Int      @default(0)
+  unitCost        Decimal  @default(0) @db.Decimal(14, 2)
+  supplierId      Int?
+  locationId      Int?
+  description     String?  @db.Text
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  category     Category           @relation(fields: [categoryId], references: [id])
+  supplier     Supplier?          @relation(fields: [supplierId], references: [id])
+  location     Location?          @relation(fields: [locationId], references: [id])
+  transactions StockTransaction[]
+  requestItems RequestItem[]
+
+  @@index([categoryId])
+  @@index([name])
+  @@map("stock_items")
+}
+
+/// Immutable ledger. balanceBefore/balanceAfter are captured inside the same DB transaction as the quantity update.
+model StockTransaction {
+  id                Int                  @id @default(autoincrement())
+  transactionNumber String               @unique @db.VarChar(40)
+  stockItemId       Int
+  type              StockTransactionType
+  quantity          Int
+  balanceBefore     Int
+  balanceAfter      Int
+  unitCost          Decimal?             @db.Decimal(14, 2)
+  reference         String?              @db.VarChar(120)
+  remarks           String?              @db.VarChar(255)
+  departmentId      Int?
+  performedById     Int
+  transactionDate   DateTime             @default(now())
+  createdAt         DateTime             @default(now())
+
+  stockItem   StockItem           @relation(fields: [stockItemId], references: [id])
+  department  Department?         @relation(fields: [departmentId], references: [id])
+  performedBy User                @relation(fields: [performedById], references: [id])
+  fulfillment RequestFulfillment?
+
+  @@index([stockItemId, transactionDate])
+  @@index([type])
+  @@index([transactionDate])
+  @@map("stock_transactions")
+}
+
+// ───────────────────────────── Requests ─────────────────────────────
+
+model PropertyRequest {
+  id            Int           @id @default(autoincrement())
+  requestNumber String        @unique @db.VarChar(40)
+  departmentId  Int
+  requestedById Int
+  purpose       String        @db.Text
+  status        RequestStatus @default(DRAFT)
+  submittedAt   DateTime?
+  reviewedById  Int?
+  reviewComment String?       @db.Text
+  reviewedAt    DateTime?
+  cancelledById Int?
+  cancelledAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  department  Department             @relation(fields: [departmentId], references: [id])
+  requestedBy User                   @relation("RequestCreatedBy", fields: [requestedById], references: [id])
+  reviewedBy  User?                  @relation("RequestReviewedBy", fields: [reviewedById], references: [id])
+  cancelledBy User?                  @relation("RequestCancelledBy", fields: [cancelledById], references: [id])
+  items       RequestItem[]
+  history     RequestStatusHistory[]
+
+  @@index([status])
+  @@index([departmentId, status])
+  @@index([createdAt])
+  @@map("property_requests")
+}
+
+model RequestItem {
+  id                Int             @id @default(autoincrement())
+  requestId         Int
+  itemType          RequestItemType
+  categoryId        Int?
+  stockItemId       Int?
+  description       String          @db.VarChar(200)
+  quantityRequested Int
+  quantityApproved  Int?
+  quantityFulfilled Int             @default(0)
+  remarks           String?         @db.VarChar(255)
+
+  request      PropertyRequest      @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  category     Category?            @relation(fields: [categoryId], references: [id])
+  stockItem    StockItem?           @relation(fields: [stockItemId], references: [id])
+  fulfillments RequestFulfillment[]
+
+  @@index([requestId])
+  @@index([stockItemId])
+  @@map("request_items")
+}
+
+model RequestFulfillment {
+  id                 Int      @id @default(autoincrement())
+  requestItemId      Int
+  quantity           Int
+  assetId            Int?
+  assignmentId       Int?     @unique
+  stockTransactionId Int?     @unique
+  fulfilledById      Int
+  fulfilledAt        DateTime @default(now())
+  remarks            String?  @db.VarChar(255)
+
+  requestItem      RequestItem       @relation(fields: [requestItemId], references: [id])
+  asset            Asset?            @relation(fields: [assetId], references: [id])
+  assignment       AssetAssignment?  @relation(fields: [assignmentId], references: [id])
+  stockTransaction StockTransaction? @relation(fields: [stockTransactionId], references: [id])
+  fulfilledBy      User              @relation(fields: [fulfilledById], references: [id])
+
+  @@index([requestItemId])
+  @@map("request_fulfillments")
+}
+
+model RequestStatusHistory {
+  id          Int            @id @default(autoincrement())
+  requestId   Int
+  fromStatus  RequestStatus?
+  toStatus    RequestStatus
+  comment     String?        @db.VarChar(500)
+  changedById Int
+  createdAt   DateTime       @default(now())
+
+  request   PropertyRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  changedBy User            @relation(fields: [changedById], references: [id])
+
+  @@index([requestId])
+  @@map("request_status_history")
+}
+
+// ─────────────────────── Issuance, returns, transfers ───────────────────────
+
+model AssetAssignment {
+  id                  Int              @id @default(autoincrement())
+  assignmentNumber    String           @unique @db.VarChar(40)
+  assetId             Int
+  /// Equals assetId while ACTIVE and NULL once returned: the unique index guarantees one active assignment per asset.
+  activeAssetId       Int?             @unique
+  departmentId        Int
+  staffId             Int?
+  issuedById          Int
+  issuedAt            DateTime         @default(now())
+  expectedReturnAt    DateTime?
+  conditionAtIssue    AssetCondition
+  purpose             String?          @db.VarChar(255)
+  remarks             String?          @db.VarChar(255)
+  status              AssignmentStatus @default(ACTIVE)
+  returnRequestedAt   DateTime?
+  returnRequestedById Int?
+  returnRequestNote   String?          @db.VarChar(255)
+  overdueNotifiedAt   DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  asset             Asset               @relation(fields: [assetId], references: [id])
+  department        Department          @relation(fields: [departmentId], references: [id])
+  staff             Staff?              @relation(fields: [staffId], references: [id])
+  issuedBy          User                @relation("AssignmentIssuedBy", fields: [issuedById], references: [id])
+  returnRequestedBy User?               @relation("AssignmentReturnRequestedBy", fields: [returnRequestedById], references: [id])
+  return            AssetReturn?
+  fulfillment       RequestFulfillment?
+
+  @@index([assetId])
+  @@index([departmentId, status])
+  @@index([status, expectedReturnAt])
+  @@map("asset_assignments")
+}
+
+model AssetReturn {
+  id                Int            @id @default(autoincrement())
+  returnNumber      String         @unique @db.VarChar(40)
+  assignmentId      Int            @unique
+  returnedAt        DateTime       @default(now())
+  condition         AssetCondition
+  receivedById      Int
+  damageDescription String?        @db.Text
+  remarks           String?        @db.VarChar(255)
+  createdAt         DateTime       @default(now())
+
+  assignment AssetAssignment @relation(fields: [assignmentId], references: [id])
+  receivedBy User            @relation(fields: [receivedById], references: [id])
+
+  @@index([returnedAt])
+  @@map("asset_returns")
+}
+
+model AssetTransfer {
+  id               Int            @id @default(autoincrement())
+  transferNumber   String         @unique @db.VarChar(40)
+  assetId          Int
+  fromDepartmentId Int
+  toDepartmentId   Int
+  fromLocationId   Int?
+  toLocationId     Int?
+  fromCustodianId  Int?
+  toCustodianId    Int?
+  reason           String         @db.VarChar(500)
+  transferDate     DateTime       @default(now())
+  status           TransferStatus @default(COMPLETED)
+  requestedById    Int
+  approvedById     Int?
+  approvedAt       DateTime?
+  createdAt        DateTime       @default(now())
+
+  asset          Asset      @relation(fields: [assetId], references: [id])
+  fromDepartment Department @relation("TransferFromDepartment", fields: [fromDepartmentId], references: [id])
+  toDepartment   Department @relation("TransferToDepartment", fields: [toDepartmentId], references: [id])
+  fromLocation   Location?  @relation("TransferFromLocation", fields: [fromLocationId], references: [id])
+  toLocation     Location?  @relation("TransferToLocation", fields: [toLocationId], references: [id])
+  fromCustodian  Staff?     @relation("TransferFromCustodian", fields: [fromCustodianId], references: [id])
+  toCustodian    Staff?     @relation("TransferToCustodian", fields: [toCustodianId], references: [id])
+  requestedBy    User       @relation("TransferRequestedBy", fields: [requestedById], references: [id])
+  approvedBy     User?      @relation("TransferApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([assetId])
+  @@index([transferDate])
+  @@index([status])
+  @@map("asset_transfers")
+}
+
+// ─────────────────────── Maintenance & disposal ───────────────────────
+
+model MaintenanceRecord {
+  id                Int               @id @default(autoincrement())
+  maintenanceNumber String            @unique @db.VarChar(40)
+  assetId           Int
+  problem           String            @db.Text
+  requestedAt       DateTime          @default(now())
+  reportedById      Int
+  technician        String?           @db.VarChar(120)
+  cost              Decimal?          @db.Decimal(14, 2)
+  status            MaintenanceStatus @default(REPORTED)
+  /// Status the asset had before entering maintenance; restored on completion/cancellation.
+  previousStatus    AssetStatus
+  startedAt         DateTime?
+  completedAt       DateTime?
+  finalCondition    AssetCondition?
+  remarks           String?           @db.Text
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  asset      Asset @relation(fields: [assetId], references: [id])
+  reportedBy User  @relation(fields: [reportedById], references: [id])
+
+  @@index([assetId])
+  @@index([status])
+  @@map("maintenance_records")
+}
+
+model DisposalRecord {
+  id             Int            @id @default(autoincrement())
+  disposalNumber String         @unique @db.VarChar(40)
+  assetId        Int
+  reason         String         @db.Text
+  method         DisposalMethod
+  status         DisposalStatus @default(PENDING)
+  requestedById  Int
+  approvedById   Int?
+  approvedAt     DateTime?
+  disposalDate   DateTime?      @db.Date
+  disposalValue  Decimal?       @db.Decimal(14, 2)
+  supportingInfo String?        @db.Text
+  reviewComment  String?        @db.Text
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  asset       Asset @relation(fields: [assetId], references: [id])
+  requestedBy User  @relation("DisposalRequestedBy", fields: [requestedById], references: [id])
+  approvedBy  User? @relation("DisposalApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([assetId])
+  @@index([status])
+  @@map("disposal_records")
+}
+
+// ───────────────────────────── Audits ──────────────────────────────
+
+model Audit {
+  id            Int         @id @default(autoincrement())
+  auditNumber   String      @unique @db.VarChar(40)
+  title         String      @db.VarChar(160)
+  scope         AuditScope
+  departmentId  Int?
+  locationId    Int?
+  categoryId    Int?
+  status        AuditStatus @default(IN_PROGRESS)
+  expectedCount Int         @default(0)
+  notes         String?     @db.Text
+  startedAt     DateTime    @default(now())
+  closedAt      DateTime?
+  createdById   Int
+  closedById    Int?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  department Department? @relation(fields: [departmentId], references: [id])
+  location   Location?   @relation(fields: [locationId], references: [id])
+  category   Category?   @relation(fields: [categoryId], references: [id])
+  createdBy  User        @relation("AuditCreatedBy", fields: [createdById], references: [id])
+  closedBy   User?       @relation("AuditClosedBy", fields: [closedById], references: [id])
+  items      AuditItem[]
+
+  @@index([status])
+  @@map("audits")
+}
+
+/// One row per expected asset (snapshot taken when the audit starts) plus rows for unexpected assets found.
+/// @@unique([auditId, assetId]) prevents verifying the same asset twice within one session.
+model AuditItem {
+  id                    Int                   @id @default(autoincrement())
+  auditId               Int
+  assetId               Int
+  isExpected            Boolean               @default(true)
+  expectedDepartmentId  Int?
+  expectedLocationId    Int?
+  expectedCustodianId   Int?
+  expectedCondition     AssetCondition?
+  expectedStatus        AssetStatus?
+  result                AuditResult           @default(PENDING)
+  observedCondition     AssetCondition?
+  observedLocationId    Int?
+  remarks               String?               @db.VarChar(500)
+  verifiedById          Int?
+  verifiedAt            DateTime?
+  resolution            DiscrepancyResolution @default(NONE)
+  resolutionNote        String?               @db.VarChar(500)
+  resolvedById          Int?
+  resolvedAt            DateTime?
+  discrepancyNotifiedAt DateTime?
+
+  audit              Audit       @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  asset              Asset       @relation(fields: [assetId], references: [id])
+  expectedDepartment Department? @relation("AuditItemExpectedDepartment", fields: [expectedDepartmentId], references: [id])
+  expectedLocation   Location?   @relation("AuditItemExpectedLocation", fields: [expectedLocationId], references: [id])
+  expectedCustodian  Staff?      @relation("AuditItemExpectedCustodian", fields: [expectedCustodianId], references: [id])
+  observedLocation   Location?   @relation("AuditItemObservedLocation", fields: [observedLocationId], references: [id])
+  verifiedBy         User?       @relation("AuditItemVerifiedBy", fields: [verifiedById], references: [id])
+  resolvedBy         User?       @relation("AuditItemResolvedBy", fields: [resolvedById], references: [id])
+
+  @@unique([auditId, assetId])
+  @@index([auditId, result])
+  @@index([resolution])
+  @@map("audit_items")
+}
+
+// ─────────────────────── Notifications, logs, settings ───────────────────────
+
+model Notification {
+  id        Int              @id @default(autoincrement())
+  userId    Int
+  type      NotificationType
+  title     String           @db.VarChar(160)
+  message   String           @db.VarChar(500)
+  link      String?          @db.VarChar(255)
+  /// Identifies an ongoing condition (e.g. "low-stock:12"). Unique per user so an unchanged
+  /// condition never produces a second notification; cleared when the condition resolves.
+  dedupeKey String?          @db.VarChar(120)
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  action      String   @db.VarChar(60)
+  entityType  String   @db.VarChar(60)
+  entityId    String?  @db.VarChar(60)
+  description String   @db.VarChar(500)
+  metadata    Json?
+  ipAddress   String?  @db.VarChar(64)
+  userAgent   String?  @db.VarChar(255)
+  createdAt   DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+model Setting {
+  key         String   @id @db.VarChar(80)
+  value       Json
+  updatedById Int?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("settings")
+}
