@@ -36,7 +36,8 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `npx vite --port ${WEB_PORT} --strictPort`,
+      // --bypass-lock: lets the test server run beside a developer's own `npm run dev` (different port and API).
+      command: `npx vite --port ${WEB_PORT} --strictPort --bypass-lock`,
       url: `http://localhost:${WEB_PORT}`,
       env: { VITE_API_PROXY: `http://localhost:${API_PORT}` },
       reuseExistingServer: false,

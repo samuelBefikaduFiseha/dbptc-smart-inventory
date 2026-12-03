@@ -132,6 +132,66 @@ const phase5Paths = {
   '/files/assets/{name}': { get: { tags: ['System'], summary: 'Property photo (assets.view or assets.view_all)', responses: { 200: { description: 'Image' }, 404: errorRef } } },
 };
 
+
+const reqId = [{ name: 'id', in: 'path', required: true, schema: int }];
+const phase6Paths = {
+  '/stock-items': {
+    get: {
+      tags: ['Stock'], summary: 'List stock items (stock.view) with level ok|low|out',
+      parameters: [
+        ...listParams, q('categoryId'), q('locationId'),
+        q('level', { type: 'string', enum: ['low', 'out', 'ok', 'attention'] }), q('status', { type: 'string', enum: ['active', 'inactive'] }),
+      ],
+      responses: { 200: { description: 'Page of stock items' }, 401: errorRef, 403: errorRef },
+    },
+    post: { tags: ['Stock'], summary: 'Create stock item (stock.manage); openingQuantity is recorded as the first stock-in', parameters: csrf, responses: { 201: { description: 'Created' }, ...stdErrors } },
+  },
+  '/stock-items/options': { get: { tags: ['Stock'], summary: 'Active items with current balance, for forms', responses: { 200: { description: 'Options' } } } },
+  '/stock-items/scan/{token}': { get: { tags: ['Stock'], summary: 'Resolve a scanned stock label (assets.scan)', parameters: [{ name: 'token', in: 'path', required: true, schema: str }], responses: { 200: { description: 'Stock item' }, 404: errorRef } } },
+  '/stock-items/lookup': { get: { tags: ['Stock'], summary: 'Look up by item code (assets.scan)', parameters: [q('code', str)], responses: { 200: { description: 'Stock item' }, 404: errorRef } } },
+  '/stock-items/labels': { post: { tags: ['Stock'], summary: 'A4 PDF of QR labels for stockItemIds[] (stock.manage)', parameters: csrf, responses: { 200: { description: 'PDF', content: { 'application/pdf': {} } }, ...stdErrors } } },
+  '/stock-items/{id}': {
+    get: { tags: ['Stock'], summary: 'Stock item detail', parameters: idPath, responses: { 200: { description: 'Stock item' }, 404: errorRef } },
+    patch: { tags: ['Stock'], summary: 'Edit details (stock.manage); the balance changes only through transactions', parameters: [...idPath, ...csrf], responses: { 200: { description: 'Updated' }, ...stdErrors } },
+  },
+  '/stock-items/{id}/activate': { post: { tags: ['Stock'], summary: 'Activate (stock.manage)', parameters: [...idPath, ...csrf], responses: { 200: { description: 'Activated' } } } },
+  '/stock-items/{id}/deactivate': { post: { tags: ['Stock'], summary: 'Deactivate (stock.manage); refused while the item is in an open request', parameters: [...idPath, ...csrf], responses: { 200: { description: 'Deactivated' }, 422: errorRef } } },
+  '/stock-items/{id}/qr': { get: { tags: ['Stock'], summary: 'QR image (format=png|svg, download=1)', parameters: idPath, responses: { 200: { description: 'Image' } } } },
+  '/stock-transactions': {
+    get: {
+      tags: ['Stock'], summary: 'Stock ledger (stock.view): quantity, balance before and after, reference, user',
+      parameters: [...listParams, q('stockItemId'), q('departmentId'), q('type', { type: 'string', enum: ['STOCK_IN', 'STOCK_OUT', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT'] }), q('from', { type: 'string', format: 'date' }), q('to', { type: 'string', format: 'date' })],
+      responses: { 200: { description: 'Page of transactions' } },
+    },
+    post: {
+      tags: ['Stock'], summary: 'Record a movement (stock.transact; adjustments need stock.adjust and a reason). Row-locked; a negative balance is refused with 422', parameters: csrf,
+      responses: { 201: { description: 'Recorded' }, ...stdErrors },
+    },
+  },
+  '/requests': {
+    get: {
+      tags: ['Requests'], summary: 'List requests (department-scoped unless requests.view_all); mine=action lists those waiting for you',
+      parameters: [...listParams, q('status', { type: 'string', enum: ['DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'PARTIALLY_FULFILLED', 'FULFILLED', 'CANCELLED'] }), q('departmentId'), q('mine', { type: 'string', enum: ['action'] })],
+      responses: { 200: { description: 'Page of requests, each with the actions allowed to you' } },
+    },
+    post: { tags: ['Requests'], summary: 'Create a request for your department (requests.create); submit=true sends it for approval', parameters: csrf, responses: { 201: { description: 'Created' }, ...stdErrors } },
+  },
+  '/requests/{id}': {
+    get: { tags: ['Requests'], summary: 'Request with items, fulfilments, history and allowed actions', parameters: reqId, responses: { 200: { description: 'Request' }, 404: errorRef } },
+    put: { tags: ['Requests'], summary: 'Replace a draft (own department)', parameters: [...reqId, ...csrf], responses: { 200: { description: 'Updated' }, ...stdErrors } },
+  },
+  '/requests/{id}/submit': { post: { tags: ['Requests'], summary: 'Draft → Pending; approvers are notified', parameters: [...reqId, ...csrf], responses: { 200: { description: 'Submitted' }, ...stdErrors } } },
+  '/requests/{id}/approve': { post: { tags: ['Requests'], summary: 'Approve with per-item quantities ≤ requested (requests.approve; not your own request)', parameters: [...reqId, ...csrf], responses: { 200: { description: 'Approved' }, ...stdErrors } } },
+  '/requests/{id}/reject': { post: { tags: ['Requests'], summary: 'Reject with a required reason (requests.approve)', parameters: [...reqId, ...csrf], responses: { 200: { description: 'Rejected' }, ...stdErrors } } },
+  '/requests/{id}/cancel': { post: { tags: ['Requests'], summary: 'Cancel before anything is fulfilled', parameters: [...reqId, ...csrf], responses: { 200: { description: 'Cancelled' }, ...stdErrors } } },
+  '/requests/{id}/fulfill': { post: { tags: ['Requests'], summary: 'Fulfil stock quantities and/or issue specific properties (requests.fulfill); locked against duplicate fulfilment', parameters: [...reqId, ...csrf], responses: { 200: { description: 'Partially fulfilled or fulfilled' }, ...stdErrors } } },
+  '/requests/{id}/items/{itemId}/candidates': { get: { tags: ['Requests'], summary: 'Available properties the department holds for a property line', parameters: [...reqId, { name: 'itemId', in: 'path', required: true, schema: int }], responses: { 200: { description: 'Assets' } } } },
+  '/notifications': { get: { tags: ['Notifications'], summary: 'Your notifications (unread=true to filter); meta.unread is the unread count', parameters: [q('page'), q('pageSize'), q('unread', { type: 'string', enum: ['true', 'false'] })], responses: { 200: { description: 'Page of notifications' } } } },
+  '/notifications/unread-count': { get: { tags: ['Notifications'], summary: 'Unread count for the header badge', responses: { 200: { description: '{ unread }' } } } },
+  '/notifications/read-all': { post: { tags: ['Notifications'], summary: 'Mark all your notifications read', parameters: csrf, responses: { 200: { description: '{ updated }' } } } },
+  '/notifications/{id}/read': { post: { tags: ['Notifications'], summary: 'Mark one of your notifications read', parameters: [...reqId, ...csrf], responses: { 200: { description: 'Read' }, 404: errorRef } } },
+};
+
 export const openApiDocument = {
   openapi: '3.1.0',
   info: {
@@ -144,7 +204,7 @@ export const openApiDocument = {
       '**Envelope:** success → `{ data, meta? }`; failure → `{ error: { code, message, details? } }`.',
   },
   servers: [{ url: '/api/v1' }],
-  tags: ['Auth', 'Dashboard', 'Departments', 'Categories', 'Locations', 'Suppliers', 'Staff', 'Properties', 'Users', 'Roles', 'Settings', 'System'].map((name) => ({ name })),
+  tags: ['Auth', 'Dashboard', 'Departments', 'Categories', 'Locations', 'Suppliers', 'Staff', 'Properties', 'Stock', 'Requests', 'Notifications', 'Users', 'Roles', 'Settings', 'System'].map((name) => ({ name })),
   components: {
     securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: 'dbptc.sid' } },
     parameters: {
@@ -225,5 +285,6 @@ export const openApiDocument = {
     },
     ...phase4Paths,
     ...phase5Paths,
+    ...phase6Paths,
   } as Record<string, unknown>,
 };

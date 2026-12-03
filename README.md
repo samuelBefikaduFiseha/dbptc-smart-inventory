@@ -5,7 +5,7 @@ Level V — Web Development and Database Administration · Academic year 2019 E.
 
 It replaces paper-based property registers with a central system: every fixed asset gets a permanent institutional code (e.g. `DBPTC-ICT-2019-0001`) and a QR label. Staff scan labels with a phone to see live records, and stock, requests, issuance, transfers, maintenance, audits and reports are tracked in one MySQL database.
 
-> **Status:** Phases 1–5 are complete (planning, project setup, authentication, layout, dashboard, settings, organisation data, user management, roles editor, logo upload, property registration and history, QR codes, A4 labels and scanning). See [docs/IMPLEMENTATION_CHECKLIST.md](docs/IMPLEMENTATION_CHECKLIST.md) for progress and test results.
+> **Status:** Phases 1–6 are complete (planning, project setup, authentication, layout, dashboard, settings, organisation data, user management, roles editor, logo upload, property registration and history, QR codes, A4 labels and scanning, stock ledger, low-stock alerts, the request approval workflow and notifications). See [docs/IMPLEMENTATION_CHECKLIST.md](docs/IMPLEMENTATION_CHECKLIST.md) for progress and test results.
 
 ## Stack
 

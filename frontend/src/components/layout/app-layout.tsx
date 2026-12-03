@@ -17,6 +17,7 @@ import { useAuth, useLogout } from '@/features/auth/api';
 import { publicSettingsQuery } from '@/features/settings/api';
 import { initials } from '@/lib/format';
 import { PageSpinner } from '@/components/common/states';
+import { NotificationBell } from '@/features/notifications/notifications';
 import { DesktopSidebar, SidebarBrand, SidebarNav } from './sidebar';
 
 const COLLAPSE_KEY = 'dbptc.sidebar.collapsed'; // UI preference only — no sensitive data.
@@ -121,6 +122,7 @@ export function AppLayout() {
               )}
             </p>
           </div>
+          <NotificationBell />
           <UserMenu />
         </header>
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 outline-none sm:px-6 sm:py-6">

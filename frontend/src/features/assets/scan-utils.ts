@@ -1,14 +1,19 @@
-export type ParsedScan = { kind: 'token'; token: string } | { kind: 'code'; code: string } | { kind: 'invalid' };
+/** What a label identifies: property, a stock item, or (bare token) either. */
+export type ScanTarget = 'asset' | 'stock' | 'any';
+export type ParsedScan = { kind: 'token'; token: string; target: ScanTarget } | { kind: 'code'; code: string; target: ScanTarget } | { kind: 'invalid' };
 
 const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 /** Institutional asset codes, e.g. DBPTC-ICT-2019-0001. */
 const ASSET_CODE = /^[A-Z0-9]{2,10}-[A-Z0-9]{2,12}-\d{4}-\d{4,}$/i;
-const SCAN_PATH = /\/assets\/scan\/([A-Za-z0-9_-]{16,64})\/?$/;
+/** Consumable stock codes, e.g. STK-STA-0001. */
+const STOCK_CODE = /^STK-[A-Z0-9]{2,12}-\d{4,}$/i;
+const SCAN_PATH = /\/(assets|stock)\/scan\/([A-Za-z0-9_-]{16,64})\/?$/;
 
 /**
  * Interprets text decoded from a QR code or typed by the user:
- *  - a label URL  …/assets/scan/<token>  (any host: the configured public URL may differ per network)
+ *  - a label URL  …/assets/scan/<token> or …/stock/scan/<token>  (any host: the public URL may differ per network)
  *  - a printed asset code                DBPTC-ICT-2019-0001
+ *  - a printed stock item code           STK-STA-0001
  *  - a bare token                        22 URL-safe characters
  */
 export function parseScan(raw: string): ParsedScan {
@@ -17,13 +22,14 @@ export function parseScan(raw: string): ParsedScan {
   if (/^https?:\/\//i.test(text)) {
     try {
       const match = SCAN_PATH.exec(new URL(text).pathname);
-      return match ? { kind: 'token', token: match[1]! } : { kind: 'invalid' };
+      return match ? { kind: 'token', token: match[2]!, target: match[1] === 'stock' ? 'stock' : 'asset' } : { kind: 'invalid' };
     } catch {
       return { kind: 'invalid' };
     }
   }
-  if (ASSET_CODE.test(text)) return { kind: 'code', code: text.toUpperCase() };
-  if (TOKEN.test(text) && text.length === 22) return { kind: 'token', token: text };
+  if (STOCK_CODE.test(text)) return { kind: 'code', code: text.toUpperCase(), target: 'stock' };
+  if (ASSET_CODE.test(text)) return { kind: 'code', code: text.toUpperCase(), target: 'asset' };
+  if (TOKEN.test(text) && text.length === 22) return { kind: 'token', token: text, target: 'any' };
   return { kind: 'invalid' };
 }
 

@@ -168,7 +168,7 @@ export function RolesPage() {
           </Button>
         }
       />
-      <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
         <Card className="h-fit">
           <CardHeader>
             <CardTitle className="text-body font-semibold">Roles</CardTitle>

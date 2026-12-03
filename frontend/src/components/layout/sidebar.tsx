@@ -16,7 +16,7 @@ export function SidebarNav({ collapsed = false, onNavigate }: { collapsed?: bool
     .filter((to) => (to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)))
     .sort((a, b) => b.length - a.length)[0];
   return (
-    <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-3 py-3">
+    <nav aria-label="Main navigation" className="scrollbar-on-dark min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
       {sections.map((section) => (
         <div key={section.title} className="mb-4">
           {!collapsed ? (

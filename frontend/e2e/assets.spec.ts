@@ -126,12 +126,12 @@ test('scanning: uploaded QR image, manual code and an unknown code', async ({ pa
   await expect(page.getByRole('button', { name: /Issue|Transfer/ })).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/scan.png`, fullPage: true });
 
-  await page.getByLabel('Asset code').fill('DBPTC-NONE-2019-9999');
-  await page.getByRole('button', { name: 'Find property' }).click();
+  await page.getByLabel('Asset or stock item code').fill('DBPTC-NONE-2019-9999');
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
   await expect(page.getByText('No property has the code DBPTC-NONE-2019-9999.')).toBeVisible();
 
-  await page.getByLabel('Asset code').fill(asset.assetCode.toLowerCase());
-  await page.getByRole('button', { name: 'Find property' }).click();
+  await page.getByLabel('Asset or stock item code').fill(asset.assetCode.toLowerCase());
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
   await expect(page.getByText(asset.assetCode, { exact: true })).toBeVisible();
 
   await page.getByLabel('Upload a photo of a QR code').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: PNG });

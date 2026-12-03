@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ExternalLink, Lock, Pencil, Printer, ScanLine, Search, SearchX } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, ExternalLink, Lock, Pencil, Printer, ScanLine, Search, SearchX } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState, ErrorState, PageSpinner, errorMessage } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
@@ -10,11 +10,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/features/auth/api';
 import { api, ApiError } from '@/lib/api';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatNumber } from '@/lib/format';
 import { useLabelDownload, type ScanAction, type ScanResult } from './api';
 import { AssetBadges, AssetThumb } from './shared';
 import { QrScanner } from './qr-scanner';
-import { createDuplicateGuard, parseScan } from './scan-utils';
+import { createDuplicateGuard, parseScan, type ScanTarget } from './scan-utils';
+import { LEVEL_LABELS, LEVEL_TONE, type StockItem, type StockTransactionType } from '@/features/stock/api';
+import { TransactionDialog } from '@/features/stock/stock-forms';
+import { StatusBadge } from '@/components/common/status-badge';
 
 /**
  * Actions offered after a scan. The server decides what the user may do; the client
@@ -27,6 +30,83 @@ const fetchScan = (target: { token: string } | { code: string }) =>
   'token' in target
     ? api.get<ScanResult>(`/assets/scan/${encodeURIComponent(target.token)}`)
     : api.get<ScanResult>('/assets/lookup', { code: target.code });
+
+const fetchStockScan = (target: { token: string } | { code: string }) =>
+  'token' in target
+    ? api.get<StockItem>(`/stock-items/scan/${encodeURIComponent(target.token)}`)
+    : api.get<StockItem>('/stock-items/lookup', { code: target.code });
+
+type Scanned = { type: 'asset'; result: ScanResult } | { type: 'stock'; item: StockItem };
+
+/** Resolves a parsed label. A bare token may belong to either kind of label: property is tried first. */
+async function resolveTarget(target: { token: string } | { code: string }, kind: ScanTarget): Promise<Scanned> {
+  if (kind === 'stock') return { type: 'stock', item: await fetchStockScan(target) };
+  try {
+    return { type: 'asset', result: await fetchScan(target) };
+  } catch (e) {
+    if (kind === 'any' && e instanceof ApiError && e.status === 404) return { type: 'stock', item: await fetchStockScan(target) };
+    throw e;
+  }
+}
+
+// ─────────────────────────── Stock result card ───────────────────────────
+
+export function StockScanCard({ item, scannedAt }: { item: StockItem; scannedAt?: Date }) {
+  const { can } = useAuth();
+  const [move, setMove] = React.useState<StockTransactionType[] | null>(null);
+  return (
+    <Card aria-live="polite">
+      <CardHeader className="space-y-1">
+        <CardTitle className="break-words">{item.name}</CardTitle>
+        <p className="font-mono text-label font-medium">{item.itemCode}</p>
+        <span className="flex flex-wrap gap-1.5">
+          <StatusBadge value={LEVEL_TONE[item.level]} label={LEVEL_LABELS[item.level]} />
+          {!item.isActive && <StatusBadge value="INACTIVE" label="Inactive" />}
+        </span>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <dl className="grid gap-3 text-body sm:grid-cols-2">
+          <div>
+            <dt className="text-caption text-muted-foreground">Balance</dt>
+            <dd>
+              <span className="text-section font-semibold tabular-nums">{formatNumber(item.quantity)}</span> {item.unit}
+              <span className="block text-caption text-muted-foreground">Minimum {formatNumber(item.minimumQuantity)}</span>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-caption text-muted-foreground">Category</dt>
+            <dd>{item.category.name}</dd>
+          </div>
+          <div>
+            <dt className="text-caption text-muted-foreground">Store location</dt>
+            <dd>{item.location?.name ?? '—'}</dd>
+          </div>
+        </dl>
+        <div className="flex flex-wrap gap-2">
+          {can('stock.view') && (
+            <Button asChild>
+              <Link to={`/stock/${item.id}`}>
+                <ExternalLink /> Open stock ledger
+              </Link>
+            </Button>
+          )}
+          {item.isActive && can('stock.transact') && (
+            <>
+              <Button variant="outline" onClick={() => setMove(['STOCK_IN'])}>
+                <ArrowDownToLine /> Stock-in
+              </Button>
+              <Button variant="outline" onClick={() => setMove(['STOCK_OUT'])} disabled={item.quantity === 0}>
+                <ArrowUpFromLine /> Stock-out
+              </Button>
+            </>
+          )}
+        </div>
+        {scannedAt && <p className="text-caption text-muted-foreground">Scanned {formatDateTime(scannedAt)} · the balance is live from the server.</p>}
+      </CardContent>
+      <TransactionDialog item={item} types={move ?? ['STOCK_IN']} open={Boolean(move)} onOpenChange={(o) => !o && setMove(null)} />
+    </Card>
+  );
+}
 
 // ─────────────────────────── Result card ───────────────────────────
 
@@ -109,7 +189,7 @@ export function ScanResultCard({ result, scannedAt }: { result: ScanResult; scan
 
 // ─────────────────────────── /scan ───────────────────────────
 
-type Outcome = { kind: 'result'; result: ScanResult; at: Date } | { kind: 'error'; message: string } | null;
+type Outcome = { kind: 'result'; scanned: Scanned; at: Date } | { kind: 'error'; message: string } | null;
 
 export function ScanPage() {
   const guard = React.useMemo(() => createDuplicateGuard(4000), []);
@@ -125,13 +205,13 @@ export function ScanPage() {
   const resolve = async (text: string) => {
     const parsed = parseScan(text);
     if (parsed.kind === 'invalid') {
-      setOutcome({ kind: 'error', message: 'This QR code does not belong to the college property system.' });
+      setOutcome({ kind: 'error', message: 'This QR code does not belong to the college property and inventory system.' });
       return;
     }
     setBusy(true);
     try {
-      const result = await fetchScan(parsed.kind === 'token' ? { token: parsed.token } : { code: parsed.code });
-      setOutcome({ kind: 'result', result, at: new Date() });
+      const scanned = await resolveTarget(parsed.kind === 'token' ? { token: parsed.token } : { code: parsed.code }, parsed.target);
+      setOutcome({ kind: 'result', scanned, at: new Date() });
       navigator.vibrate?.(60);
     } catch (e) {
       setOutcome({ kind: 'error', message: e instanceof ApiError && e.status === 404 ? e.message : errorMessage(e) });
@@ -159,10 +239,10 @@ export function ScanPage() {
     <>
       <PageHeader
         title="Scan QR code"
-        description="Scan a property label with the camera, upload a photo of it, or type the asset code."
+        description="Scan a property or stock label with the camera, upload a photo of it, or type its code."
         breadcrumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Scan QR code' }]}
       />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           <Card>
             <CardHeader>
@@ -175,7 +255,7 @@ export function ScanPage() {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Enter the asset code</CardTitle>
+              <CardTitle>Enter the code</CardTitle>
               <CardDescription>For damaged or unreadable labels.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -183,14 +263,14 @@ export function ScanPage() {
                 <Input
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  placeholder="DBPTC-ICT-2019-0001"
-                  aria-label="Asset code"
+                  placeholder="DBPTC-ICT-2019-0001 or STK-STA-0001"
+                  aria-label="Asset or stock item code"
                   className="font-mono uppercase"
                   autoComplete="off"
                   autoCapitalize="characters"
                 />
                 <Button type="submit" loading={busy} disabled={!code.trim()}>
-                  <Search /> Find property
+                  <Search /> Find
                 </Button>
               </form>
             </CardContent>
@@ -203,14 +283,18 @@ export function ScanPage() {
               <PageSpinner />
             </Card>
           ) : outcome?.kind === 'result' ? (
-            <ScanResultCard result={outcome.result} scannedAt={outcome.at} />
+            outcome.scanned.type === 'asset' ? (
+              <ScanResultCard result={outcome.scanned.result} scannedAt={outcome.at} />
+            ) : (
+              <StockScanCard item={outcome.scanned.item} scannedAt={outcome.at} />
+            )
           ) : outcome?.kind === 'error' ? (
             <Card role="alert">
-              <EmptyState icon={SearchX} title="Property not found" description={outcome.message} />
+              <EmptyState icon={SearchX} title="Not found" description={outcome.message} />
             </Card>
           ) : (
             <Card>
-              <EmptyState icon={ScanLine} title="Nothing scanned yet" description="The property’s current record appears here as soon as a code is read." />
+              <EmptyState icon={ScanLine} title="Nothing scanned yet" description="The current record appears here as soon as a code is read." />
             </Card>
           )}
         </div>
@@ -259,6 +343,47 @@ export function ScanLandingPage() {
           </Card>
         ) : data ? (
           <ScanResultCard result={data} />
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+// ─────────────────────────── /stock/scan/:token ───────────────────────────
+
+export function StockScanLandingPage() {
+  const token = useParams().token ?? '';
+  const { data, error, isLoading, refetch } = useQuery({
+    queryKey: ['stock-items', 'scan', token],
+    queryFn: () => fetchStockScan({ token }),
+    retry: false,
+  });
+  return (
+    <>
+      <PageHeader
+        title="Scanned stock item"
+        breadcrumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Scanned stock item' }]}
+        actions={
+          <Button variant="outline" asChild>
+            <Link to="/scan">
+              <ScanLine /> Scan another
+            </Link>
+          </Button>
+        }
+      />
+      <div className="max-w-2xl">
+        {isLoading ? (
+          <PageSpinner />
+        ) : error ? (
+          <Card>
+            {error instanceof ApiError && error.status === 404 ? (
+              <EmptyState icon={SearchX} title="Stock item not found" description={error.message} />
+            ) : (
+              <ErrorState error={error} onRetry={() => void refetch()} />
+            )}
+          </Card>
+        ) : data ? (
+          <StockScanCard item={data} />
         ) : null}
       </div>
     </>

@@ -148,6 +148,50 @@
   }
 }
 
+/* ── Scrollbars ──────────────────────────────────────────
+   Slim, rounded and quiet: a slate thumb on a transparent track that darkens on hover.
+   Chromium/Safari get the pill shape through ::-webkit-scrollbar; Firefox uses the
+   standard properties (applied only where ::-webkit-scrollbar is unsupported, because
+   Chromium ignores its own pseudo-elements once scrollbar-color is set). */
+@layer base {
+  :root {
+    --scrollbar-thumb: rgb(100 116 139 / 0.35);
+    --scrollbar-thumb-hover: rgb(100 116 139 / 0.6);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+    min-height: 32px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+  /* On the navy sidebar the thumb is a light tint instead. */
+  .scrollbar-on-dark {
+    --scrollbar-thumb: rgb(255 255 255 / 0.18);
+    --scrollbar-thumb-hover: rgb(255 255 255 / 0.32);
+  }
+}
+
 @media print {
   @page {
     margin: 12mm;

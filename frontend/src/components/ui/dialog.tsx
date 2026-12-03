@@ -79,7 +79,7 @@ export const SheetContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed inset-y-0 z-50 flex w-72 max-w-[85vw] flex-col shadow-popover',
+        'fixed inset-y-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-hidden shadow-popover',
         side === 'left' ? 'left-0' : 'right-0',
         className,
       )}

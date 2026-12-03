@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { RequireAuth, RequirePermission } from '@/features/auth/guards';
 import { LoginPage } from '@/features/auth/login-page';
 import { ChangePasswordPage, ProfilePage } from '@/features/auth/profile-page';
+import { NotificationsPage } from '@/features/notifications/notifications';
 // Route-level code splitting: chart and form-heavy pages load on demand.
 const DashboardPage = lazy(() => import('@/features/dashboard/dashboard-page').then((m) => ({ default: m.DashboardPage })));
 const UsersPage = lazy(() => import('@/features/users/users-page').then((m) => ({ default: m.UsersPage })));
@@ -26,6 +27,17 @@ const QrCodesPage = lazy(() => AssetPages().then((m) => ({ default: m.QrCodesPag
 const ScanPages = () => import('@/features/assets/scan-pages');
 const ScanPage = lazy(() => ScanPages().then((m) => ({ default: m.ScanPage })));
 const ScanLandingPage = lazy(() => ScanPages().then((m) => ({ default: m.ScanLandingPage })));
+const StockScanLandingPage = lazy(() => ScanPages().then((m) => ({ default: m.StockScanLandingPage })));
+const StockPages = () => import('@/features/stock/stock-pages');
+const StockItemsPage = lazy(() => StockPages().then((m) => ({ default: m.StockItemsPage })));
+const StockItemDetailPage = lazy(() => StockPages().then((m) => ({ default: m.StockItemDetailPage })));
+const StockMovementPage = lazy(() => StockPages().then((m) => ({ default: m.StockMovementPage })));
+const StockTransactionsPage = lazy(() => StockPages().then((m) => ({ default: m.StockTransactionsPage })));
+const RequestPages = () => import('@/features/requests/request-pages');
+const RequestsListPage = lazy(() => RequestPages().then((m) => ({ default: m.RequestsListPage })));
+const RequestDetailPage = lazy(() => RequestPages().then((m) => ({ default: m.RequestDetailPage })));
+const RequestCreatePage = lazy(() => RequestPages().then((m) => ({ default: m.RequestCreatePage })));
+const RequestEditPage = lazy(() => RequestPages().then((m) => ({ default: m.RequestEditPage })));
 const SettingsPage = lazy(() => import('@/features/settings/settings-page').then((m) => ({ default: m.SettingsPage })));
 
 function NotFound() {
@@ -68,6 +80,18 @@ export const router = createBrowserRouter([
           { path: 'assets/:id/edit', element: <RequirePermission anyOf={['assets.update']}><AssetEditPage /></RequirePermission> },
           { path: 'qr-codes', element: <RequirePermission anyOf={['assets.qr']}><QrCodesPage /></RequirePermission> },
           { path: 'scan', element: <RequirePermission anyOf={['assets.scan']}><ScanPage /></RequirePermission> },
+          { path: 'stock', element: <RequirePermission anyOf={['stock.view']}><StockItemsPage /></RequirePermission> },
+          { path: 'stock/low', element: <RequirePermission anyOf={['stock.view']}><StockItemsPage key="low" lowOnly /></RequirePermission> },
+          { path: 'stock/in', element: <RequirePermission anyOf={['stock.transact']}><StockMovementPage key="in" direction="in" /></RequirePermission> },
+          { path: 'stock/out', element: <RequirePermission anyOf={['stock.transact']}><StockMovementPage key="out" direction="out" /></RequirePermission> },
+          { path: 'stock/transactions', element: <RequirePermission anyOf={['stock.view']}><StockTransactionsPage /></RequirePermission> },
+          { path: 'stock/scan/:token', element: <RequirePermission anyOf={['assets.scan']}><StockScanLandingPage /></RequirePermission> },
+          { path: 'stock/:id', element: <RequirePermission anyOf={['stock.view']}><StockItemDetailPage /></RequirePermission> },
+          { path: 'requests', element: <RequirePermission anyOf={['requests.view', 'requests.view_all']}><RequestsListPage /></RequirePermission> },
+          { path: 'requests/new', element: <RequirePermission anyOf={['requests.create']}><RequestCreatePage /></RequirePermission> },
+          { path: 'requests/:id', element: <RequirePermission anyOf={['requests.view', 'requests.view_all']}><RequestDetailPage /></RequirePermission> },
+          { path: 'requests/:id/edit', element: <RequirePermission anyOf={['requests.create']}><RequestEditPage /></RequirePermission> },
+          { path: 'notifications', element: <NotificationsPage /> },
           { path: 'users', element: <RequirePermission anyOf={['users.manage']}><UsersPage /></RequirePermission> },
           { path: 'roles', element: <RequirePermission anyOf={['roles.manage']}><RolesPage /></RequirePermission> },
           { path: '*', element: <NotFound /> },

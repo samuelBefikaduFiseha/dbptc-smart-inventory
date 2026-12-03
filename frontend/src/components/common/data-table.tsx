@@ -149,7 +149,7 @@ export function Pagination({
       <div className="flex items-center gap-2">
         {onPageSizeChange && (
           <Select value={String(meta.pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
-            <SelectTrigger className="h-8 w-[110px]" aria-label="Rows per page">
+            <SelectTrigger className="h-8 w-[124px]" aria-label="Rows per page">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

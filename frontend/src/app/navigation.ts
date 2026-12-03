@@ -42,17 +42,17 @@ export const NAVIGATION: NavSection[] = [
   {
     title: 'Inventory management',
     items: [
-      { label: 'Stock items', to: '/stock', icon: Boxes, anyOf: ['stock.view'], ready: false },
-      { label: 'Stock-in', to: '/stock/in', icon: ArrowDownToLine, anyOf: ['stock.transact'], ready: false },
-      { label: 'Stock-out', to: '/stock/out', icon: ArrowUpFromLine, anyOf: ['stock.transact'], ready: false },
-      { label: 'Stock transactions', to: '/stock/transactions', icon: History, anyOf: ['stock.view'], ready: false },
-      { label: 'Low-stock alerts', to: '/stock/low', icon: AlertTriangle, anyOf: ['stock.view'], ready: false },
+      { label: 'Stock items', to: '/stock', icon: Boxes, anyOf: ['stock.view'], ready: true },
+      { label: 'Stock-in', to: '/stock/in', icon: ArrowDownToLine, anyOf: ['stock.transact'], ready: true },
+      { label: 'Stock-out', to: '/stock/out', icon: ArrowUpFromLine, anyOf: ['stock.transact'], ready: true },
+      { label: 'Stock transactions', to: '/stock/transactions', icon: History, anyOf: ['stock.view'], ready: true },
+      { label: 'Low-stock alerts', to: '/stock/low', icon: AlertTriangle, anyOf: ['stock.view'], ready: true },
     ],
   },
   {
     title: 'Operations',
     items: [
-      { label: 'Property requests', to: '/requests', icon: ClipboardList, anyOf: ['requests.view', 'requests.view_all'], ready: false },
+      { label: 'Property requests', to: '/requests', icon: ClipboardList, anyOf: ['requests.view', 'requests.view_all'], ready: true },
       { label: 'Property issuance', to: '/issuance', icon: PackageCheck, anyOf: ['assets.issue'], ready: false },
       { label: 'Property returns', to: '/returns', icon: Undo2, anyOf: ['assets.return', 'assets.request_return'], ready: false },
       { label: 'Property transfers', to: '/transfers', icon: ArrowLeftRight, anyOf: ['assets.transfer'], ready: false },
@@ -83,7 +83,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'User management', to: '/users', icon: Users, anyOf: ['users.manage'], ready: true },
       { label: 'Roles and permissions', to: '/roles', icon: ShieldCheck, anyOf: ['roles.manage'], ready: true },
       { label: 'System settings', to: '/settings', icon: Settings, anyOf: ['settings.manage'], ready: true },
-      { label: 'Notifications', to: '/notifications', icon: Bell, anyOf: [], ready: false },
+      { label: 'Notifications', to: '/notifications', icon: Bell, anyOf: [], ready: true },
       { label: 'Profile', to: '/profile', icon: UserCircle, anyOf: [], ready: true },
     ],
   },

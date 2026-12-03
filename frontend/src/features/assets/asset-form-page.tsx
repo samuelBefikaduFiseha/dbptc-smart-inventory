@@ -284,7 +284,7 @@ function AssetForm({ asset }: { asset?: AssetDetail }) {
           <CardHeader>
             <CardTitle>Notes{editing ? '' : ' and photo'}</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 lg:grid-cols-[1fr_auto]">
+          <CardContent className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_auto]">
             <FormField label="Additional notes" htmlFor="notes" error={errors.notes?.message}>
               <Textarea rows={4} {...form.register('notes')} />
             </FormField>

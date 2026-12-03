@@ -6,16 +6,18 @@ const TOKEN = 'Ab3_dE5-fG7hI9jK1lM3nO';
 
 describe('parseScan', () => {
   it('extracts the token from a label URL on any host', () => {
-    expect(parseScan(`https://inventory.dbptc.edu.et/assets/scan/${TOKEN}`)).toEqual({ kind: 'token', token: TOKEN });
-    expect(parseScan(`http://192.168.1.20:5173/assets/scan/${TOKEN}/`)).toEqual({ kind: 'token', token: TOKEN });
+    expect(parseScan(`https://inventory.dbptc.edu.et/assets/scan/${TOKEN}`)).toEqual({ kind: 'token', token: TOKEN, target: 'asset' });
+    expect(parseScan(`http://192.168.1.20:5173/assets/scan/${TOKEN}/`)).toEqual({ kind: 'token', token: TOKEN, target: 'asset' });
+    expect(parseScan(`https://inventory.dbptc.edu.et/stock/scan/${TOKEN}`)).toEqual({ kind: 'token', token: TOKEN, target: 'stock' });
   });
 
   it('recognises printed asset codes regardless of case', () => {
-    expect(parseScan(' dbptc-ict-2019-0001 ')).toEqual({ kind: 'code', code: 'DBPTC-ICT-2019-0001' });
+    expect(parseScan(' dbptc-ict-2019-0001 ')).toEqual({ kind: 'code', code: 'DBPTC-ICT-2019-0001', target: 'asset' });
+    expect(parseScan('stk-sta-0007')).toEqual({ kind: 'code', code: 'STK-STA-0007', target: 'stock' });
   });
 
   it('accepts a bare token', () => {
-    expect(parseScan(TOKEN)).toEqual({ kind: 'token', token: TOKEN });
+    expect(parseScan(TOKEN)).toEqual({ kind: 'token', token: TOKEN, target: 'any' });
   });
 
   it('rejects codes from other systems', () => {

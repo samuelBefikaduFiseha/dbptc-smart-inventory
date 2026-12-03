@@ -388,7 +388,7 @@ function TransactionsTable({ fixedItemId }: { fixedItemId?: number }) {
           );
         },
       },
-      { id: 'by', header: 'Recorded by', enableSorting: false, cell: ({ row }) => <span className="whitespace-nowrap">{row.original.performedBy.fullName}</span> },
+      { id: 'by', header: 'Recorded by', enableSorting: false, cell: ({ row }) => <span className="block max-w-44 truncate" title={row.original.performedBy.fullName}>{row.original.performedBy.fullName}</span> },
     ],
     [fixedItemId],
   );
@@ -481,7 +481,7 @@ export function StockMovementPage({ direction }: { direction: 'in' | 'out' }) {
           </Button>
         }
       />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card>
           <CardHeader>
             <CardTitle>{isIn ? 'Receive stock' : 'Issue stock'}</CardTitle>
@@ -607,7 +607,7 @@ export function StockItemDetailPage() {
         </p>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-5">
           <Card>
             <CardHeader>

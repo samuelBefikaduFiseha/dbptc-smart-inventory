@@ -70,7 +70,7 @@ Legend: ✅ implemented and tested · 🔜 planned (phase)
 | GET | `/assets/:id/qr?format=png or svg&download=1` | `assets.qr` | ✅ |
 | POST | `/assets/labels` `{ assetIds[] }` or `{ filters }` → A4 PDF (max 500) | `assets.qr` | ✅ |
 | GET | `/files/assets/:name` (photos) | `assets.view` / `assets.view_all` | ✅ |
-| GET | `/stock-items/scan/:token` | `assets.scan` | 🔜 Phase 6 |
+| GET | `/stock-items/scan/:token`, `/stock-items/lookup?code=` | `assets.scan` | ✅ (Phase 6) |
 
 ## Operations (Phase 7)
 | Method | Path | Permission | Key rules |
@@ -88,16 +88,20 @@ Legend: ✅ implemented and tested · 🔜 planned (phase)
 ## Inventory & requests (Phase 6)
 | Method | Path | Permission | Key rules |
 | --- | --- | --- | --- |
-| GET/POST, GET/PATCH `/:id` | `/stock-items` | `stock.view` / `stock.manage` | |
-| GET | `/stock-items/low` | `stock.view` | `quantity <= minimumQuantity` |
+| GET/POST, GET/PATCH `/:id` | `/stock-items` | `stock.view` / `stock.manage` | Filters: `level=low|out|ok|attention`, `status`, category, location; quantity is not editable |
+| GET | `/stock-items/options` | `stock.view` | Active items with balances, for forms |
+| POST | `/stock-items/:id/activate`, `/deactivate` | `stock.manage` | Deactivation refused while in an open request |
+| GET | `/stock-items/:id/qr`, POST `/stock-items/labels` `{ stockItemIds[] }` | `stock.manage` | QR image / A4 label PDF |
 | GET | `/stock-transactions` | `stock.view` | Ledger with balances |
 | POST | `/stock-transactions` `{ stockItemId, type, quantity, reference }` | `stock.transact` (IN/OUT), `stock.adjust` (ADJUSTMENT_*) | Conditional atomic update; never below zero; low-stock notification deduplicated |
 | GET/POST | `/requests` | `requests.view(_all)` / `requests.create` | Department-scoped |
-| GET/PATCH | `/requests/:id` | view / owner while DRAFT | |
+| GET/PUT | `/requests/:id` | view / own department while DRAFT | Response includes `actions[]` the caller may take |
+| GET | `/requests?mine=action` | view | Requests waiting for the caller (approve, fulfil or submit) |
+| GET | `/requests/:id/items/:itemId/candidates` | `requests.fulfill` | Available property of the department for a property line |
 | POST | `/requests/:id/submit` | `requests.create` | DRAFT → PENDING |
 | POST | `/requests/:id/approve` `{ items: [{ id, quantityApproved }], comment }` | `requests.approve` | |
 | POST | `/requests/:id/reject` `{ comment }` | `requests.approve` | |
-| POST | `/requests/:id/fulfill` `{ items: [{ requestItemId, quantity | assetIds[] }] }` | `requests.fulfill` | Never above approved; partial → PARTIALLY_FULFILLED; row-locked to prevent double fulfilment |
+| POST | `/requests/:id/fulfill` `{ stock: [{ requestItemId, quantity }], assets: [{ requestItemId, assetIds[], staffId? }], remarks }` | `requests.fulfill` | Never above approved; partial → PARTIALLY_FULFILLED; row-locked to prevent double fulfilment |
 | POST | `/requests/:id/cancel` | owner or approver, before fulfilment | |
 
 ## Audits, reports, notifications, logs (Phase 8)

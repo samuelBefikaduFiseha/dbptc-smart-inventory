@@ -47,7 +47,7 @@ const withLabel = (rows: KeyCount[]) => rows.map((r) => ({ ...r, label: humanize
 
 function ListCard({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <Card className="flex flex-col">
+    <Card className="flex min-w-0 flex-col">
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="text-body font-semibold">{title}</CardTitle>
         {action}
@@ -100,7 +100,7 @@ export function DashboardPage() {
       ) : isLoading || !data ? (
         <div className="space-y-5">
           <CardsSkeleton count={8} />
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <Skeleton className="h-80" />
             <Skeleton className="h-80" />
           </div>
@@ -115,14 +115,14 @@ export function DashboardPage() {
             <StatCard label="Missing" value={formatNumber(data.summary.missing)} icon={PackageSearch} tone="danger" />
             <StatCard label="Under maintenance" value={formatNumber(data.summary.underMaintenance)} icon={Wrench} tone="warning" />
             <StatCard label="Departments" value={formatNumber(data.summary.departments)} icon={Building2} tone="primary" />
-            <StatCard label="Pending requests" value={formatNumber(data.summary.pendingRequests)} icon={ClipboardList} tone="warning" />
+            <StatCard label="Pending requests" value={formatNumber(data.summary.pendingRequests)} icon={ClipboardList} tone="warning" to={can('requests.view', 'requests.view_all') ? '/requests?status=PENDING' : undefined} />
             {can('stock.view') && (
-              <StatCard label="Low-stock items" value={formatNumber(data.summary.lowStockItems)} icon={AlertTriangle} tone="warning" />
+              <StatCard label="Low-stock items" value={formatNumber(data.summary.lowStockItems)} icon={AlertTriangle} tone="warning" to="/stock/low" />
             )}
             <StatCard label="Acquisition value (ETB)" value={formatAmount(data.summary.totalValue)} icon={Banknote} tone="gold" hint="Excludes disposed property" />
           </section>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             {data.scope.type === 'institution' && (
               <ChartCard
                 title="Properties by department"
@@ -197,32 +197,36 @@ export function DashboardPage() {
             </ChartCard>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
-            <ListCard title="Pending property requests">
-              {data.lists.pendingRequests.length === 0 ? (
-                <EmptyState title="No pending requests" className="py-8" />
-              ) : (
-                <ul className="divide-y divide-border">
-                  {data.lists.pendingRequests.map((r) => (
-                    <li key={r.id} className="flex items-start justify-between gap-3 px-5 py-3">
-                      <div className="min-w-0">
-                        <p className="font-medium">{r.requestNumber}</p>
-                        <p className="truncate text-label text-muted-foreground">
-                          {r.department.code} · {r._count.items} item{r._count.items === 1 ? '' : 's'} · {r.purpose}
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <StatusBadge value="PENDING" />
-                        <p className="mt-1 text-caption text-muted-foreground">{formatDate(r.submittedAt)}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </ListCard>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {can('requests.view', 'requests.view_all') && (
+              <ListCard title="Pending property requests" action={<Link to="/requests?status=PENDING" className="text-label font-medium text-primary hover:underline">View all</Link>}>
+                {data.lists.pendingRequests.length === 0 ? (
+                  <EmptyState title="No pending requests" className="py-8" />
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {data.lists.pendingRequests.map((r) => (
+                      <li key={r.id} className="flex items-start justify-between gap-3 px-5 py-3">
+                        <div className="min-w-0">
+                          <Link to={`/requests/${r.id}`} className="font-mono font-medium hover:underline">
+                            {r.requestNumber}
+                          </Link>
+                          <p className="truncate text-label text-muted-foreground">
+                            {r.department.code} · {r._count.items} item{r._count.items === 1 ? '' : 's'} · {r.purpose}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <StatusBadge value="PENDING" />
+                          <p className="mt-1 text-caption text-muted-foreground">{formatDate(r.submittedAt)}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ListCard>
+            )}
 
             {can('stock.view') && (
-              <ListCard title="Low-stock alerts">
+              <ListCard title="Low-stock alerts" action={<Link to="/stock/low" className="text-label font-medium text-primary hover:underline">View all</Link>}>
                 {data.lists.lowStockItems.length === 0 ? (
                   <EmptyState title="All stock levels are above their minimum" className="py-8" />
                 ) : (
@@ -230,7 +234,9 @@ export function DashboardPage() {
                     {data.lists.lowStockItems.map((s) => (
                       <li key={s.id} className="flex items-center justify-between gap-3 px-5 py-3">
                         <div className="min-w-0">
-                          <p className="truncate font-medium">{s.name}</p>
+                          <Link to={`/stock/${s.id}`} className="block truncate font-medium hover:underline">
+                            {s.name}
+                          </Link>
                           <p className="text-label text-muted-foreground">{s.itemCode}</p>
                         </div>
                         <div className="shrink-0 text-right">

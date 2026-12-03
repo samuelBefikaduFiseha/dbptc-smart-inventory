@@ -53,11 +53,19 @@ Updated at the end of every phase. ✅ done and verified · 🟡 partial · ⬜ 
 - ✅ Scanning: camera (phone or webcam) with camera selection and remembered choice, QR image upload, manual asset-code lookup, invalid/unknown code messages, camera-permission/HTTPS/no-camera messages, duplicate-scan guard (same code ignored for 4 s and while a lookup runs), camera released on stop and on leaving the page
 - ✅ Scan landing page (`/assets/scan/:token`): requires sign-in and returns to the record afterwards; property of other departments shows a limited summary without actions; the server decides the allowed actions (issue/return/transfer/maintenance/audit buttons appear when those modules are built)
 - ✅ Dashboard quick actions (Register property, Scan QR code) and links from recent properties
-- ⬜ Stock-item QR labels and `/stock-items/scan/:token` (Phase 6)
+- ✅ Stock-item QR labels and `/stock-items/scan/:token` (delivered in Phase 6)
 - Known limitation: label PDFs use the built-in Helvetica font, so Amharic (Ethiopic) property names do not render on labels yet; Ethiopic font embedding is planned with the PDF reports in Phase 8.
 
-## Phase 6 — Inventory & requests ⬜
-Stock items · stock-in/out/adjustment ledger · negative-stock prevention (DB guard done ✅) · low-stock alerts · multi-item requests · approve/reject/partial fulfilment/cancel · request history
+## Phase 6 — Inventory & requests ✅
+- ✅ Stock items: server-generated code `STK-<category>-NNNN`, QR token, unit, minimum level, unit cost, supplier, store location; opening balance recorded as the first stock-in; balance never editable directly; deactivation blocked while the item is in an open request
+- ✅ Ledger: stock-in, stock-out (to a department) and adjustments (+/−, reason required, `stock.adjust`); every entry stores quantity, balance before and after, date, type, reference, department and user; numbered `STK-<year>-NNNNN`
+- ✅ Negative stock prevented: row lock (`SELECT … FOR UPDATE`) inside the transaction plus the DB check; 15 concurrent stock-outs against a balance of 10 → exactly 10 succeed and the ledger chain has no gaps
+- ✅ Low-stock and out-of-stock alerts to storekeepers, deduplicated per item and level, re-armed when stock recovers; startup sweep; can be switched off in settings
+- ✅ Requests: multi-item (supplies and fixed property), Draft → Pending → Approved/Rejected → Partially fulfilled/Fulfilled, cancellation before any fulfilment; approvers approve per-line quantities (≤ requested) or reject with a reason; self-approval blocked; storekeepers fulfil stock lines (stock-out) and property lines (issue specific available assets of the department, optional custodian); over-fulfilment and duplicate fulfilment prevented under concurrency; full status history; department, approvers and store notified at each step
+- ✅ Notifications: header bell with unread count (polled every 60 s and on focus), latest items, mark one/all read; full notifications page with unread filter and pagination
+- ✅ Screens: stock items, low-stock alerts, item detail with ledger and QR card, stock-in, stock-out, transactions ledger (filters: type, department, date range), requests list ("Needs my action" view), request form, request detail with approve/reject/cancel/fulfil dialogs; scanner resolves stock labels and `STK-…` codes
+- ✅ Dashboard: pending requests and low-stock items link to their pages
+- ✅ Polish: slim rounded scrollbars (light variant on the sidebar); dashboard and page grids fixed to one column on phones (a long request purpose had widened the dashboard and zoomed the page out); mobile drawer menu now scrolls inside the drawer
 
 ## Phase 7 — Operations ⬜
 Issuance (single-active-assignment DB guard done ✅) · returns · return requests · transfers · maintenance · disposal · printable receipts
@@ -73,7 +81,7 @@ Installation guide (initial version in README ✅) · user manual · deployment 
 
 ## Acceptance criteria and test status
 
-Status reflects tests **actually executed** on 2 Dec 2026 (MariaDB 10.4.32, Node 22.14, Windows 11).
+Status reflects tests **actually executed** on 3 Dec 2026 (MariaDB 10.4.32, Node 22.14, Windows 11).
 
 | # | Workflow | Automated test | Status |
 | --- | --- | --- | --- |
@@ -87,10 +95,10 @@ Status reflects tests **actually executed** on 2 Dec 2026 (MariaDB 10.4.32, Node
 | 8 | Asset issuance | — | ⬜ Phase 7 |
 | 9 | Duplicate issuance prevention | Unit: DB rejects a second active assignment | ✅ passed (DB guard); endpoint in Phase 7 |
 | 10 | Asset return | — | ⬜ Phase 7 |
-| 11 | Stock-in and stock-out | — | ⬜ Phase 6 |
-| 12 | Negative stock prevention | Unit: DB rejects `quantity = -1` | ✅ passed (DB guard); service in Phase 6 |
-| 13 | Request approval and rejection | — | ⬜ Phase 6 |
-| 14 | Partial request fulfilment | — | ⬜ Phase 6 |
+| 11 | Stock-in and stock-out | API: `inventory.api.test.ts` (creation with opening balance, ledger balances, adjustments, permissions); E2E: add item, stock-out, ledger and low-stock alert | ✅ passed |
+| 12 | Negative stock prevention | Unit: DB rejects `quantity = -1`; API: overdraw → 422 with available balance, 15 concurrent stock-outs → exactly 10 succeed; E2E: overdraw message on the field | ✅ passed |
+| 13 | Request approval and rejection | API: approve with reduced quantities, reject needs a reason, self-approval blocked, department scope; E2E: department head → approver → storekeeper, and rejection seen by the department | ✅ passed |
+| 14 | Partial request fulfilment | API: partial then full fulfilment, rollback on insufficient stock, two concurrent fulfilments → one succeeds; E2E: fulfil dialog, no second fulfilment offered | ✅ passed |
 | 15 | Asset transfers | — | ⬜ Phase 7 |
 | 16 | Physical audit verification | — | ⬜ Phase 8 |
 | 17 | Duplicate audit scan prevention | — | ⬜ Phase 8 |
@@ -101,12 +109,13 @@ Status reflects tests **actually executed** on 2 Dec 2026 (MariaDB 10.4.32, Node
 ### Latest run
 | Suite | Command | Result |
 | --- | --- | --- |
-| Backend unit + API (Vitest + Supertest) | `npm test -w backend` | **71 passed**, 0 failed, 0 skipped |
+| Backend unit + API (Vitest + Supertest) | `npm test -w backend` | **85 passed**, 0 failed, 0 skipped |
 | Frontend unit (Vitest + Testing Library) | `npm test -w frontend` | **20 passed**, 0 failed, 0 skipped |
-| End-to-end (Playwright, Chromium desktop + Pixel 7) | `npm run test:e2e -w frontend` | **21 passed**, 0 failed, 0 skipped |
+| End-to-end (Playwright, Chromium desktop + Pixel 7) | `npm run test:e2e -w frontend` | **24 passed**, 0 failed, 0 skipped |
 | Type checks | `npm run typecheck` | passed (backend and frontend) |
 | Production build | `npm run build` | passed |
 | Known quirk | `npm test -w backend` launched from **Git Bash** on Windows | Vitest reports "failed to find the runner" (environment issue). The same command passes from PowerShell/cmd, and `npx vitest run` inside `backend/` passes in any shell. |
 | Manual | Screenshots of login, admin dashboard, department-head dashboard, settings, mobile drawer reviewed | layout issues found and fixed (stat-card truncation, legend text colour, axis label wrapping) |
 | Manual (Phase 5) | Screenshots of property list, form, detail, QR management, scanner (desktop and Pixel 7) and a rendered label PDF reviewed | fixed: list columns wrapping, scan result off-screen on phones |
+| Manual (Phase 6) | Screenshots of stock list, item detail, stock-in, ledger, requests (desktop and Pixel 7), request form, notification bell and scrollbars reviewed | fixed: dashboard overflow on phones, drawer menu not scrolling, page-size selector truncated, long names clipping in the ledger |
 | Manual (Phase 4) | Screenshots of departments, users and roles pages reviewed | duplicate browser clear button on search fields found and removed |
