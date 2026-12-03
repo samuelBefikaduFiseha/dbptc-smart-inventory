@@ -75,15 +75,15 @@ Legend: ✅ implemented and tested · 🔜 planned (phase)
 ## Operations (Phase 7)
 | Method | Path | Permission | Key rules |
 | --- | --- | --- | --- |
-| POST | `/assets/:id/issue` | `assets.issue` | Only AVAILABLE assets; one active assignment (DB-enforced); sets status ISSUED and custodian in one transaction |
-| POST | `/assets/:id/return` | `assets.return` | Closes active assignment; condition at return; DAMAGED → may open maintenance |
-| POST | `/assignments/:id/request-return` | `assets.request_return` | Department head, own department; notifies storekeepers |
-| POST | `/assets/:id/transfer` | `assets.transfer` | Records from/to department, location and custodian; asset code unchanged |
-| GET | `/assignments`, `/returns`, `/transfers` | issue/return/transfer perms | |
-| GET | `/assignments/:id/receipt`, `/returns/:id/receipt` | same | Printable PDF |
-| GET/POST, PATCH `/:id` | `/maintenance` | `maintenance.view` / `maintenance.manage` | UNDER_MAINTENANCE blocks issuance; completion restores `previousStatus` |
-| GET/POST | `/disposals` | `disposal.view` / `disposal.request` | |
-| POST | `/disposals/:id/approve`, `/disposals/:id/reject` | `disposal.approve` | Approval sets asset DISPOSED; the row is kept |
+| POST | `/assets/:id/issue` | `assets.issue` | Body `{ staffId?, expectedReturnAt?, purpose?, remarks? }`. Only AVAILABLE assets, issued to the asset's own department (transfer first otherwise); staff must be active and in that department; `expectedReturnAt` not in the past. Row lock + unique active assignment: a concurrent second issue gets 422. Sets ISSUED and custodian in the same transaction → 201 `ISS-<year>-NNNNN` |
+| POST | `/assets/:id/return` | `assets.return` | Body `{ condition, returnedAt?, damageDescription?, remarks?, sendToMaintenance? }`. `damageDescription` required for DAMAGED/UNSERVICEABLE; closes the assignment, clears the custodian, status AVAILABLE or UNDER_MAINTENANCE (opens `MNT-…`); clears overdue/return-request notices → 201 `RET-…` |
+| POST | `/assignments/:id/request-return` | `assets.request_return` | Own department, once per assignment; notifies `assets.return` holders (deduplicated) |
+| POST | `/assets/:id/transfer` | `assets.transfer` | Body `{ toDepartmentId, toLocationId?, toCustodianId?, reason }`. Stores previous and new department, location and custodian, requester and approver; refused (422) for archived, disposed, under maintenance, pending disposal, no change; issued assets may only change location → 201 `TRF-…` |
+| GET | `/assignments` (`status`, `overdue`, `returnRequested`, `departmentId`, `assetId`, `from`, `to`), `/returns`, `/transfers` | issue/return/request_return/view_all; transfers also `assets.view` | Department-scoped for users without store or institution-wide permissions; out-of-scope ids → 404 |
+| GET | `/assignments/:id/receipt`, `/returns/:id/receipt` | same | A4 PDF receipt with signature lines |
+| GET, POST; GET/PATCH `/:id` | `/maintenance` (`status`, `open=true`, `departmentId`, `assetId`) | `maintenance.view` / `maintenance.manage` | Only assets in the store (not issued); UNDER_MAINTENANCE blocks issuance; PATCH `status` IN_PROGRESS / COMPLETED (needs `finalCondition`) / CANCELLED restores `previousStatus`; `cost` in ETB, two decimals; closed records immutable |
+| GET, POST; GET `/:id` | `/disposals` (`status`, `method`, `departmentId`) | `disposal.view` / `disposal.request` | AVAILABLE or MISSING assets; one pending proposal per asset; the asset is frozen while pending; approvers notified |
+| POST | `/disposals/:id/approve` `{ disposalDate, comment? }`, `/disposals/:id/reject` `{ comment }` | `disposal.approve` | Not by the proposer; date not in the future; approval sets DISPOSED and clears the custodian; the record and asset are kept |
 
 ## Inventory & requests (Phase 6)
 | Method | Path | Permission | Key rules |

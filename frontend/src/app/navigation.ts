@@ -53,11 +53,11 @@ export const NAVIGATION: NavSection[] = [
     title: 'Operations',
     items: [
       { label: 'Property requests', to: '/requests', icon: ClipboardList, anyOf: ['requests.view', 'requests.view_all'], ready: true },
-      { label: 'Property issuance', to: '/issuance', icon: PackageCheck, anyOf: ['assets.issue'], ready: false },
-      { label: 'Property returns', to: '/returns', icon: Undo2, anyOf: ['assets.return', 'assets.request_return'], ready: false },
-      { label: 'Property transfers', to: '/transfers', icon: ArrowLeftRight, anyOf: ['assets.transfer'], ready: false },
-      { label: 'Maintenance', to: '/maintenance', icon: Wrench, anyOf: ['maintenance.view'], ready: false },
-      { label: 'Disposal', to: '/disposals', icon: Trash2, anyOf: ['disposal.view'], ready: false },
+      { label: 'Property issuance', to: '/issuance', icon: PackageCheck, anyOf: ['assets.issue'], ready: true },
+      { label: 'Property returns', to: '/returns', icon: Undo2, anyOf: ['assets.return', 'assets.request_return'], ready: true },
+      { label: 'Property transfers', to: '/transfers', icon: ArrowLeftRight, anyOf: ['assets.transfer'], ready: true },
+      { label: 'Maintenance', to: '/maintenance', icon: Wrench, anyOf: ['maintenance.view'], ready: true },
+      { label: 'Disposal', to: '/disposals', icon: Trash2, anyOf: ['disposal.view'], ready: true },
     ],
   },
   {

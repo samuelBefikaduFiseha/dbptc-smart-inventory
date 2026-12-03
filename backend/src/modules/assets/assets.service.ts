@@ -161,12 +161,21 @@ export async function getAsset(user: AuthUser, assetId: number) {
   const activeAssignment = await prisma.assetAssignment.findFirst({
     where: { assetId, status: 'ACTIVE' },
     select: {
-      id: true, assignmentNumber: true, issuedAt: true, expectedReturnAt: true, purpose: true,
+      id: true, assignmentNumber: true, issuedAt: true, expectedReturnAt: true, purpose: true, returnRequestedAt: true,
       department: { select: { id: true, code: true, name: true } },
       staff: { select: { id: true, staffNumber: true, fullName: true } },
     },
   });
-  return { ...present(asset, user), activeAssignment };
+  const [openMaintenance, pendingDisposal] = await Promise.all([
+    prisma.maintenanceRecord.findFirst({
+      where: { assetId, status: { in: ['REPORTED', 'IN_PROGRESS'] } },
+      select: { id: true, maintenanceNumber: true, status: true, problem: true, technician: true, requestedAt: true },
+    }),
+    prisma.disposalRecord.findFirst({ where: { assetId, status: 'PENDING' }, select: { id: true, disposalNumber: true, createdAt: true } }),
+  ]);
+  // A pending disposal freezes the asset: no workflow actions until it is decided.
+  const actions = allowedActions(user, asset).filter((a) => !pendingDisposal || ['view', 'edit', 'print_label', 'audit_verify'].includes(a));
+  return { ...present(asset, user), activeAssignment, openMaintenance, pendingDisposal, actions };
 }
 
 // ─────────────────────────── Commands ───────────────────────────
@@ -411,7 +420,8 @@ export function allowedActions(user: AuthUser, asset: { status: AssetStatus; isA
   if (can('assets.return') && asset.status === 'ISSUED') actions.push('return');
   if (can('assets.request_return') && asset.status === 'ISSUED') actions.push('request_return');
   if (can('assets.transfer') && live && asset.status !== 'ISSUED') actions.push('transfer');
-  if (can('maintenance.manage') && live && asset.status !== 'UNDER_MAINTENANCE') actions.push('report_maintenance');
+  if (can('maintenance.manage') && live && asset.status !== 'UNDER_MAINTENANCE' && asset.status !== 'ISSUED') actions.push('report_maintenance');
+  if (can('disposal.request') && live && (asset.status === 'AVAILABLE' || asset.status === 'MISSING')) actions.push('propose_disposal');
   if (can('audits.conduct') && !asset.isArchived) actions.push('audit_verify');
   return actions;
 }

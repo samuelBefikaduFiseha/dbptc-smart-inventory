@@ -17,6 +17,7 @@ import { formatDate, formatDateTime, formatETB } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { qrImageUrl, useAsset, useAssetHistory, useAssetMutations, useLabelDownload, type AssetDetail, type HistoryEvent } from './api';
 import { AssetBadges, PHOTO_TYPES, photoProblem } from './shared';
+import { AssetOperations, AssetStateBanners } from '@/features/operations/asset-operations';
 
 function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
@@ -98,6 +99,8 @@ export function AssetDetailPage() {
           Archived on {formatDate(asset.archivedAt)}. The record is read-only until it is restored.
         </p>
       )}
+
+      <AssetStateBanners asset={asset} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-5">
@@ -184,6 +187,7 @@ export function AssetDetailPage() {
         </div>
 
         <div className="space-y-5">
+          <AssetOperations asset={asset} />
           <PhotoCard asset={asset} canEdit={can('assets.update') && editable} />
           {can('assets.qr') && <QrCard asset={asset} onLabel={downloadLabel} labelPending={labels.isPending} />}
         </div>

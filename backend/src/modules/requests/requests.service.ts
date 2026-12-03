@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Prisma, RequestStatus } from '@prisma/client';
-import { prisma, type Tx } from '../../lib/prisma.js';
+import { lockedTransaction, prisma, type Tx } from '../../lib/prisma.js';
 import { AppError } from '../../lib/errors.js';
 import { pageArgs, pageMeta, paginationQuery } from '../../lib/pagination.js';
 import { nextDocumentNumber } from '../../lib/sequence.js';
@@ -239,7 +239,7 @@ export async function createRequest(user: AuthUser, input: RequestInput) {
   if (!hasPermission(user, 'requests.create')) throw AppError.forbidden();
   if (!user.departmentId) throw AppError.rule('Your account is not linked to a department, so it cannot submit department requests.');
   const year = (await getSettings()).academicYear.ethiopian;
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await lockedTransaction(async (tx) => {
     const department = await tx.department.findUnique({ where: { id: user.departmentId! } });
     if (!department?.isActive) throw AppError.rule('Your department is inactive.');
     const items = await validateItems(tx, input.items);
@@ -267,7 +267,7 @@ export async function createRequest(user: AuthUser, input: RequestInput) {
 }
 
 export async function updateDraft(user: AuthUser, requestId: number, input: RequestInput) {
-  return prisma.$transaction(async (tx) => {
+  return lockedTransaction(async (tx) => {
     const r = await lockRequest(tx, user, requestId);
     requireAction(user, r, 'edit', 'Only draft requests can be edited.');
     const items = await validateItems(tx, input.items);
@@ -289,7 +289,7 @@ export async function updateDraft(user: AuthUser, requestId: number, input: Requ
 }
 
 export async function submitRequest(user: AuthUser, requestId: number) {
-  return prisma.$transaction(async (tx) => {
+  return lockedTransaction(async (tx) => {
     const r = await lockRequest(tx, user, requestId);
     requireAction(user, r, 'submit', 'Only draft requests can be submitted.');
     await tx.propertyRequest.update({ where: { id: requestId }, data: { status: 'PENDING', submittedAt: new Date() } });
@@ -300,7 +300,7 @@ export async function submitRequest(user: AuthUser, requestId: number) {
 }
 
 export async function approveRequest(user: AuthUser, requestId: number, input: z.infer<typeof ApproveSchema>) {
-  return prisma.$transaction(async (tx) => {
+  return lockedTransaction(async (tx) => {
     const r = await lockRequest(tx, user, requestId);
     if (r.requestedById === user.id && r.status === 'PENDING') throw AppError.rule('You cannot approve a request you created yourself.');
     requireAction(user, r, 'approve', 'Only pending requests can be approved.');
@@ -344,7 +344,7 @@ export async function approveRequest(user: AuthUser, requestId: number, input: z
 }
 
 export async function rejectRequest(user: AuthUser, requestId: number, input: z.infer<typeof RejectSchema>) {
-  return prisma.$transaction(async (tx) => {
+  return lockedTransaction(async (tx) => {
     const r = await lockRequest(tx, user, requestId);
     if (r.requestedById === user.id && r.status === 'PENDING') throw AppError.rule('You cannot review a request you created yourself.');
     requireAction(user, r, 'reject', 'Only pending requests can be rejected.');
@@ -366,7 +366,7 @@ export async function rejectRequest(user: AuthUser, requestId: number, input: z.
 }
 
 export async function cancelRequest(user: AuthUser, requestId: number, input: z.infer<typeof CancelSchema>) {
-  return prisma.$transaction(async (tx) => {
+  return lockedTransaction(async (tx) => {
     const r = await lockRequest(tx, user, requestId);
     requireAction(user, r, 'cancel', 'Only draft, pending or approved requests that have not been fulfilled can be cancelled.');
     if (r.items.some((i) => i.quantityFulfilled > 0)) throw AppError.rule('Part of this request has already been fulfilled, so it cannot be cancelled.');

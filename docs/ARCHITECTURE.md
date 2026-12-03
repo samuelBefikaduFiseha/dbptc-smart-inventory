@@ -90,8 +90,8 @@ flowchart LR
 | 4 Organisation | Departments, categories, locations, staff, suppliers, users (activation, admin password reset), roles editor, logo upload | **Done** |
 | 5 Properties & QR | Asset CRUD/archive/photos/history, QR generation, labels (A4), scanning (camera/upload/manual) | **Done** |
 | 6 Inventory & requests | Stock items, stock-in/out/adjust ledger, low-stock alerts, request workflow, notifications UI | **Done** |
-| 7 Operations | Issue, return, transfer, maintenance, disposal, receipts | Next |
-| 8 Audits & reporting | Audit sessions, discrepancy review, reports (PDF/Excel/CSV/print), notifications, activity log | Planned |
+| 7 Operations | Issue, return, transfer, maintenance, disposal, receipts | **Done** |
+| 8 Audits & reporting | Audit sessions, discrepancy review, reports (PDF/Excel/CSV/print), notifications, activity log | Next |
 | 9 QA | Security review, concurrency tests, accessibility, responsive checks | Planned |
 | 10 Docs & deployment | User manual, deployment guide, use cases, final diagrams | Planned |
 

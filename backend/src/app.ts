@@ -24,6 +24,14 @@ import { assetsRouter } from './modules/assets/assets.routes.js';
 import { stockItemsRouter, stockTransactionsRouter } from './modules/stock/stock.routes.js';
 import { requestsRouter } from './modules/requests/requests.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
+import {
+  assetOperationsRouter,
+  assignmentsRouter,
+  disposalsRouter,
+  maintenanceRouter,
+  returnsRouter,
+  transfersRouter,
+} from './modules/operations/operations.routes.js';
 
 export function createApp() {
   const app = express();
@@ -74,6 +82,12 @@ export function createApp() {
   api.use('/roles', rolesRouter);
   api.use('/files', filesRouter);
   api.use('/assets', assetsRouter);
+  api.use('/assets', assetOperationsRouter);
+  api.use('/assignments', assignmentsRouter);
+  api.use('/returns', returnsRouter);
+  api.use('/transfers', transfersRouter);
+  api.use('/maintenance', maintenanceRouter);
+  api.use('/disposals', disposalsRouter);
   api.use('/stock-items', stockItemsRouter);
   api.use('/stock-transactions', stockTransactionsRouter);
   api.use('/requests', requestsRouter);

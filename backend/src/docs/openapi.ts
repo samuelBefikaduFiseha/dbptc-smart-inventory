@@ -192,6 +192,87 @@ const phase6Paths = {
   '/notifications/{id}/read': { post: { tags: ['Notifications'], summary: 'Mark one of your notifications read', parameters: [...reqId, ...csrf], responses: { 200: { description: 'Read' }, 404: errorRef } } },
 };
 
+const date = { type: 'string', format: 'date' };
+const pdf = { 200: { description: 'PDF receipt', content: { 'application/pdf': {} } }, 404: errorRef };
+const phase7Paths = {
+  '/assets/{id}/issue': {
+    post: {
+      tags: ['Operations'], summary: 'Issue an available asset to its department, optionally a staff member (assets.issue). Row-locked: one active assignment per asset; maintenance, disposed, archived or pending-disposal assets are refused (422)',
+      parameters: [...idPath, ...csrf], requestBody: json({ type: 'object', properties: { staffId: int, expectedReturnAt: date, purpose: str, remarks: str } }),
+      responses: { 201: { description: 'Assignment (ISS-…)' }, ...stdErrors },
+    },
+  },
+  '/assets/{id}/return': {
+    post: {
+      tags: ['Operations'], summary: 'Receive an issued asset back (assets.return); closes the assignment. DAMAGED/UNSERVICEABLE need damageDescription; sendToMaintenance opens a maintenance record',
+      parameters: [...idPath, ...csrf], requestBody: json({ type: 'object', required: ['condition'], properties: { condition: str, returnedAt: date, damageDescription: str, remarks: str, sendToMaintenance: { type: 'boolean' } } }),
+      responses: { 201: { description: 'Return (RET-…)' }, ...stdErrors },
+    },
+  },
+  '/assets/{id}/transfer': {
+    post: {
+      tags: ['Operations'], summary: 'Transfer to another department, location or custodian (assets.transfer); records previous and new values. Issued assets may only change location',
+      parameters: [...idPath, ...csrf], requestBody: json({ type: 'object', required: ['toDepartmentId', 'reason'], properties: { toDepartmentId: int, toLocationId: int, toCustodianId: int, reason: str } }),
+      responses: { 201: { description: 'Transfer (TRF-…)' }, ...stdErrors },
+    },
+  },
+  '/assignments': {
+    get: {
+      tags: ['Operations'], summary: 'Issue records (department-scoped unless assets.issue/return/view_all); each has overdue and its return',
+      parameters: [...listParams, q('status', { type: 'string', enum: ['ACTIVE', 'RETURNED'] }), q('overdue', { type: 'string', enum: ['true'] }), q('returnRequested', { type: 'string', enum: ['true'] }), q('departmentId'), q('assetId'), q('from', date), q('to', date)],
+      responses: { 200: { description: 'Page of assignments' } },
+    },
+  },
+  '/assignments/{id}': { get: { tags: ['Operations'], summary: 'Issue record', parameters: idPath, responses: { 200: { description: 'Assignment' }, 404: errorRef } } },
+  '/assignments/{id}/receipt': { get: { tags: ['Operations'], summary: 'Printable issuance receipt', parameters: idPath, responses: pdf } },
+  '/assignments/{id}/request-return': {
+    post: { tags: ['Operations'], summary: 'Ask the store to take the asset back (assets.request_return, own department); notifies assets.return holders once', parameters: [...idPath, ...csrf], requestBody: json({ type: 'object', properties: { note: str } }), responses: { 200: { description: 'Assignment' }, ...stdErrors } },
+  },
+  '/returns': {
+    get: { tags: ['Operations'], summary: 'Return records', parameters: [...listParams, q('departmentId'), q('condition', str), q('from', date), q('to', date)], responses: { 200: { description: 'Page of returns' } } },
+  },
+  '/returns/{id}': { get: { tags: ['Operations'], summary: 'Return record', parameters: idPath, responses: { 200: { description: 'Return' }, 404: errorRef } } },
+  '/returns/{id}/receipt': { get: { tags: ['Operations'], summary: 'Printable return receipt', parameters: idPath, responses: pdf } },
+  '/transfers': {
+    get: { tags: ['Operations'], summary: 'Transfer history (viewers outside the store see transfers into or out of their department)', parameters: [...listParams, q('departmentId'), q('assetId'), q('from', date), q('to', date)], responses: { 200: { description: 'Page of transfers' } } },
+  },
+  '/maintenance': {
+    get: {
+      tags: ['Operations'], summary: 'Maintenance records (maintenance.view)',
+      parameters: [...listParams, q('status', { type: 'string', enum: ['REPORTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] }), q('open', { type: 'string', enum: ['true'] }), q('departmentId'), q('assetId'), q('from', date), q('to', date)],
+      responses: { 200: { description: 'Page of maintenance records' } },
+    },
+    post: {
+      tags: ['Operations'], summary: 'Send an asset in the store to maintenance (maintenance.manage); it cannot be issued until closed',
+      parameters: csrf, requestBody: json({ type: 'object', required: ['assetId', 'problem'], properties: { assetId: int, problem: str, technician: str, remarks: str } }),
+      responses: { 201: { description: 'Record (MNT-…)' }, ...stdErrors },
+    },
+  },
+  '/maintenance/{id}': {
+    get: { tags: ['Operations'], summary: 'Maintenance record', parameters: idPath, responses: { 200: { description: 'Record' }, 404: errorRef } },
+    patch: {
+      tags: ['Operations'], summary: 'Progress a record (maintenance.manage): IN_PROGRESS, COMPLETED (finalCondition required; restores the previous status) or CANCELLED. Closed records are immutable',
+      parameters: [...idPath, ...csrf], requestBody: json({ type: 'object', properties: { status: str, technician: str, cost: { type: 'number' }, finalCondition: str, completedAt: date, remarks: str } }),
+      responses: { 200: { description: 'Record' }, ...stdErrors },
+    },
+  },
+  '/disposals': {
+    get: { tags: ['Operations'], summary: 'Disposal records (disposal.view)', parameters: [...listParams, q('status', { type: 'string', enum: ['PENDING', 'APPROVED', 'REJECTED'] }), q('method', str), q('departmentId')], responses: { 200: { description: 'Page of disposals' } } },
+    post: {
+      tags: ['Operations'], summary: 'Propose disposal of an available or missing asset (disposal.request); approvers are notified and the asset is frozen',
+      parameters: csrf, requestBody: json({ type: 'object', required: ['assetId', 'reason', 'method'], properties: { assetId: int, reason: str, method: { type: 'string', enum: ['AUCTION', 'DONATION', 'SCRAP', 'RECYCLE', 'OTHER'] }, disposalValue: { type: 'number' }, supportingInfo: str } }),
+      responses: { 201: { description: 'Disposal (DSP-…)' }, ...stdErrors },
+    },
+  },
+  '/disposals/{id}': { get: { tags: ['Operations'], summary: 'Disposal record', parameters: idPath, responses: { 200: { description: 'Record' }, 404: errorRef } } },
+  '/disposals/{id}/approve': {
+    post: { tags: ['Operations'], summary: 'Approve (disposal.approve, not the proposer): the asset becomes DISPOSED and stays on record', parameters: [...idPath, ...csrf], requestBody: json({ type: 'object', required: ['disposalDate'], properties: { disposalDate: date, comment: str } }), responses: { 200: { description: 'Record' }, ...stdErrors } },
+  },
+  '/disposals/{id}/reject': {
+    post: { tags: ['Operations'], summary: 'Reject with a reason (disposal.approve)', parameters: [...idPath, ...csrf], requestBody: json({ type: 'object', required: ['comment'], properties: { comment: str } }), responses: { 200: { description: 'Record' }, ...stdErrors } },
+  },
+};
+
 export const openApiDocument = {
   openapi: '3.1.0',
   info: {
@@ -204,7 +285,7 @@ export const openApiDocument = {
       '**Envelope:** success → `{ data, meta? }`; failure → `{ error: { code, message, details? } }`.',
   },
   servers: [{ url: '/api/v1' }],
-  tags: ['Auth', 'Dashboard', 'Departments', 'Categories', 'Locations', 'Suppliers', 'Staff', 'Properties', 'Stock', 'Requests', 'Notifications', 'Users', 'Roles', 'Settings', 'System'].map((name) => ({ name })),
+  tags: ['Auth', 'Dashboard', 'Departments', 'Categories', 'Locations', 'Suppliers', 'Staff', 'Properties', 'Stock', 'Requests', 'Operations', 'Notifications', 'Users', 'Roles', 'Settings', 'System'].map((name) => ({ name })),
   components: {
     securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: 'dbptc.sid' } },
     parameters: {
@@ -286,5 +367,6 @@ export const openApiDocument = {
     ...phase4Paths,
     ...phase5Paths,
     ...phase6Paths,
+    ...phase7Paths,
   } as Record<string, unknown>,
 };

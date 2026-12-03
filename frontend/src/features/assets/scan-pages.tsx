@@ -12,6 +12,7 @@ import { useAuth } from '@/features/auth/api';
 import { api, ApiError } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { useLabelDownload, type ScanAction, type ScanResult } from './api';
+import { OPERATION_ACTIONS, OPERATION_ACTION_NAMES } from '@/features/operations/asset-operations';
 import { AssetBadges, AssetThumb } from './shared';
 import { QrScanner } from './qr-scanner';
 import { createDuplicateGuard, parseScan, type ScanTarget } from './scan-utils';
@@ -21,10 +22,10 @@ import { StatusBadge } from '@/components/common/status-badge';
 
 /**
  * Actions offered after a scan. The server decides what the user may do; the client
- * shows only actions whose screens exist (issue, return, transfer, maintenance and
- * audit verification are added with their modules).
+ * shows only actions whose screens exist. Workflow actions open the property's page with
+ * the matching dialog (audit verification is added with the audit module).
  */
-const IMPLEMENTED: ScanAction[] = ['view', 'edit', 'print_label'];
+const IMPLEMENTED: ScanAction[] = ['view', 'edit', 'print_label', ...OPERATION_ACTION_NAMES];
 
 const fetchScan = (target: { token: string } | { code: string }) =>
   'token' in target
@@ -179,6 +180,13 @@ export function ScanResultCard({ result, scannedAt }: { result: ScanResult; scan
                 <Printer /> Label (PDF)
               </Button>
             )}
+            {OPERATION_ACTIONS.filter((o) => actions.includes(o.action)).map(({ action, label, icon: Icon }) => (
+              <Button key={action} variant="outline" asChild>
+                <Link to={`/assets/${asset.id}?action=${action}`}>
+                  <Icon /> {label}
+                </Link>
+              </Button>
+            ))}
           </div>
         )}
         {scannedAt && <p className="text-caption text-muted-foreground">Scanned {formatDateTime(scannedAt)} · details are live from the server.</p>}

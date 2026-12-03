@@ -51,9 +51,20 @@ export interface AssetDetail extends Asset {
     issuedAt: string;
     expectedReturnAt: string | null;
     purpose: string | null;
+    returnRequestedAt: string | null;
     department: Ref;
     staff: { id: number; staffNumber: string; fullName: string } | null;
   } | null;
+  openMaintenance: {
+    id: number;
+    maintenanceNumber: string;
+    status: 'REPORTED' | 'IN_PROGRESS';
+    problem: string;
+    technician: string | null;
+    requestedAt: string;
+  } | null;
+  pendingDisposal: { id: number; disposalNumber: string; createdAt: string } | null;
+  actions: ScanAction[];
 }
 
 export interface HistoryEvent {
@@ -66,7 +77,7 @@ export interface HistoryEvent {
 }
 
 export type ScanAction =
-  | 'view' | 'edit' | 'print_label' | 'issue' | 'return' | 'request_return' | 'transfer' | 'report_maintenance' | 'audit_verify';
+  | 'view' | 'edit' | 'print_label' | 'issue' | 'return' | 'request_return' | 'transfer' | 'report_maintenance' | 'propose_disposal' | 'audit_verify';
 
 export type ScanResult =
   | { access: 'full'; asset: Asset; actions: ScanAction[] }

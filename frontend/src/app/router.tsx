@@ -38,6 +38,12 @@ const RequestsListPage = lazy(() => RequestPages().then((m) => ({ default: m.Req
 const RequestDetailPage = lazy(() => RequestPages().then((m) => ({ default: m.RequestDetailPage })));
 const RequestCreatePage = lazy(() => RequestPages().then((m) => ({ default: m.RequestCreatePage })));
 const RequestEditPage = lazy(() => RequestPages().then((m) => ({ default: m.RequestEditPage })));
+const OperationPages = () => import('@/features/operations/operations-pages');
+const IssuancePage = lazy(() => OperationPages().then((m) => ({ default: m.IssuancePage })));
+const ReturnsPage = lazy(() => OperationPages().then((m) => ({ default: m.ReturnsPage })));
+const TransfersPage = lazy(() => OperationPages().then((m) => ({ default: m.TransfersPage })));
+const MaintenancePage = lazy(() => OperationPages().then((m) => ({ default: m.MaintenancePage })));
+const DisposalsPage = lazy(() => OperationPages().then((m) => ({ default: m.DisposalsPage })));
 const SettingsPage = lazy(() => import('@/features/settings/settings-page').then((m) => ({ default: m.SettingsPage })));
 
 function NotFound() {
@@ -91,6 +97,11 @@ export const router = createBrowserRouter([
           { path: 'requests/new', element: <RequirePermission anyOf={['requests.create']}><RequestCreatePage /></RequirePermission> },
           { path: 'requests/:id', element: <RequirePermission anyOf={['requests.view', 'requests.view_all']}><RequestDetailPage /></RequirePermission> },
           { path: 'requests/:id/edit', element: <RequirePermission anyOf={['requests.create']}><RequestEditPage /></RequirePermission> },
+          { path: 'issuance', element: <RequirePermission anyOf={['assets.issue']}><IssuancePage /></RequirePermission> },
+          { path: 'returns', element: <RequirePermission anyOf={['assets.return', 'assets.request_return']}><ReturnsPage /></RequirePermission> },
+          { path: 'transfers', element: <RequirePermission anyOf={['assets.transfer', 'assets.view_all', 'assets.view']}><TransfersPage /></RequirePermission> },
+          { path: 'maintenance', element: <RequirePermission anyOf={['maintenance.view']}><MaintenancePage /></RequirePermission> },
+          { path: 'disposals', element: <RequirePermission anyOf={['disposal.view']}><DisposalsPage /></RequirePermission> },
           { path: 'notifications', element: <NotificationsPage /> },
           { path: 'users', element: <RequirePermission anyOf={['users.manage']}><UsersPage /></RequirePermission> },
           { path: 'roles', element: <RequirePermission anyOf={['roles.manage']}><RolesPage /></RequirePermission> },
